@@ -27,6 +27,7 @@ GOODREADS_CSV_FILE = f"{OUT_FOLDER}/goodreads-library-{USERID}.csv"
 SKOOB_HOME_URL = "https://www.skoob.com.br/pt/"
 SKOOB_BOOK_URL = "https://www.skoob.com.br/pt/book/{bookid}"
 SKOOB_API_URL = "https://prd-api.skoob.com.br"
+SKOOB_API_HOST = "prd-api.skoob.com.br"
 SKOOB_BROWSER_PROFILE = ".skoob-browser"
 SKOOB_BROWSER_HEADLESS = os.getenv("SKOOB_HEADLESS", "true").lower() != "false"
 SKOOB_BROWSER_FALLBACK = os.getenv("SKOOB_BROWSER_FALLBACK", "false").lower() == "true"
@@ -40,17 +41,26 @@ SKOOB_RETRY_STATUS = (403, 429, 500, 502, 503, 504)
 # --- FUNCTIONS ---
 # Initial checks
 def check_config_status():
+    global TOKEN_CLIENT
     logging.debug(f"Checking configs before start..")
     if not os.path.exists(OUT_FOLDER):
         logging.warning(f"Out folder {OUT_FOLDER}/ not found. Creating..")
         os.makedirs(OUT_FOLDER)
-    # TODO Add JWT check to see if it's still valid
     if not TOKEN_CLIENT:
-        logging.critical(f"TOKEN_CLIENT is not set in env file. Please, login using a browser and get the {configs.RED}JWT token{configs.RESET} from the headers.")
-        exit(1)
+        logging.warning(f"TOKEN_CLIENT is not set in env file. Opening the browser to get it..")
+        TOKEN_CLIENT = get_token_from_browser()
+        if not TOKEN_CLIENT:
+            logging.critical(f"TOKEN_CLIENT is not set in env file. Please, login using a browser and get the {configs.RED}JWT token{configs.RESET} from the headers.")
+            exit(1)
+        save_token_client(TOKEN_CLIENT)
     if not valid_token_client(TOKEN_CLIENT):
-        logging.critical(f"TOKEN_CLIENT is expired or not valid. Please, login again using a browser and get the {configs.RED}new JWT token{configs.RESET} from the headers.")
-        exit(1)
+        logging.warning(f"TOKEN_CLIENT is expired. Opening the browser to get a new one..")
+        new_token = get_token_from_browser()
+        if not new_token:
+            logging.critical(f"TOKEN_CLIENT is expired or not valid. Please, login again using a browser and get the {configs.RED}new JWT token{configs.RESET} from the headers.")
+            exit(1)
+        TOKEN_CLIENT = new_token
+        save_token_client(TOKEN_CLIENT)
     if not USERID:
         logging.critical(f"USERID is not set in env file. Please, login using a browser and get the {configs.RED}USERID{configs.RESET} from your profile's URL.")
         exit(1)
@@ -58,6 +68,25 @@ def check_config_status():
         logging.critical(f"EMAIL is not set in env file. Please, add your {configs.RED}EMAIL{configs.RESET} to env file.")
         exit(1)
     logging.debug(f"Valid configs found. Proceeding..")
+
+
+# Reads the expiration date of a JWT without checking its signature
+# Returns None when the value is not a JWT or has no expiration date
+def token_expiration(token):
+    try:
+        payload = jwt.decode(token, options={"verify_signature": False})
+        exp_timestamp = payload.get("exp")
+        if not exp_timestamp:
+            return None
+        return datetime.fromtimestamp(exp_timestamp, timezone.utc)
+    except (jwt.InvalidTokenError, TypeError, ValueError):
+        return None
+
+
+# Tells if the token is a JWT whose expiration date is in the future
+def is_token_active(token) -> bool:
+    expiration = token_expiration(token)
+    return expiration is not None and expiration > datetime.now(timezone.utc)
 
 
 # Verifies if JWT token is expired before start
@@ -110,9 +139,10 @@ class SkoobBrowser:
         self._playwright = None
         self._context = None
         self._page = None
+        self._token = None
 
     # Starts Chromium and solves the Cloudflare challenge on the home page
-    def start(self):
+    def start(self, headless=None):
         if self._page is not None:
             return self
         try:
@@ -124,13 +154,14 @@ class SkoobBrowser:
         self._playwright = sync_playwright().start()
         self._context = self._playwright.chromium.launch_persistent_context(
             user_data_dir=SKOOB_BROWSER_PROFILE,
-            headless=SKOOB_BROWSER_HEADLESS,
+            headless=SKOOB_BROWSER_HEADLESS if headless is None else headless,
             locale="pt-BR",
             timezone_id="America/Sao_Paulo",
             user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
             args=["--disable-blink-features=AutomationControlled"]
         )
         self._page = self._context.pages[0] if self._context.pages else self._context.new_page()
+        self._context.on("request", self._capture_token)
         self._page.goto(SKOOB_HOME_URL, wait_until="domcontentloaded", timeout=60000)
         if not self._wait_cloudflare():
             logging.critical(f"Cloudflare is still asking for a human check. Run again with {configs.RED}SKOOB_HEADLESS=false{configs.RESET} and solve it in the browser window.")
@@ -200,6 +231,69 @@ class SkoobBrowser:
         self._wait_cloudflare()
         return self._page.content()
 
+    # Keeps the JWT of any authenticated request the page makes to the API
+    def _capture_token(self, request):
+        try:
+            if SKOOB_API_HOST not in request.url or self._token is not None:
+                return
+            headers = request.headers
+            token = (headers.get("authorization") or headers.get("Authorization") or "").strip()
+            if is_token_active(token):
+                self._token = token
+                logging.debug("Session token seen in a browser request")
+        except Exception as err:
+            logging.debug(f"Could not read the authorization header: {err}")
+
+    # Scans the browser storage and cookies for a JWT, in case the page keeps the
+    # token somewhere the requests do not show
+    def _token_from_storage(self) -> str:
+        try:
+            tokens = self._page.evaluate(
+                """() => {
+                    const found = [];
+                    const isJwt = (value) => typeof value === "string"
+                        && /^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$/.test(value.trim());
+                    for (const storage of [window.localStorage, window.sessionStorage]) {
+                        for (let index = 0; index < storage.length; index++) {
+                            const value = (storage.getItem(storage.key(index)) || "").trim();
+                            if (isJwt(value)) found.push(value);
+                        }
+                    }
+                    for (const cookie of document.cookie.split(";")) {
+                        const value = cookie.split("=").slice(1).join("=").trim();
+                        if (isJwt(value)) found.push(value);
+                    }
+                    return found;
+                }"""
+            )
+        except Exception as err:
+            logging.debug(f"Could not read the browser storage: {err}")
+            return None
+        best_token, best_expiration = None, None
+        for token in tokens or []:
+            expiration = token_expiration(token)
+            if expiration is None or expiration <= datetime.now(timezone.utc):
+                continue
+            if best_expiration is None or expiration > best_expiration:
+                best_token, best_expiration = token, expiration
+        return best_token
+
+    # Opens a visible window so the user can log in, then returns the session JWT
+    # The token is read from the requests the page makes or from its storage
+    def get_token(self, timeout=SKOOB_CHALLENGE_TIMEOUT) -> str:
+        if self._page is None:
+            self.start(headless=False)
+        logging.info("Log in to Skoob in the browser window, the token is picked up automatically..")
+        waited = 0
+        while waited < timeout:
+            token = self._token or self._token_from_storage()
+            if token:
+                return token
+            self._page.wait_for_timeout(1000)
+            waited += 1000
+        logging.warning(f"No Skoob token found in the browser after {timeout // 1000}s")
+        return None
+
     # Closes the browser if it was started
     def close(self):
         if self._context is not None:
@@ -214,6 +308,48 @@ class SkoobBrowser:
 
 BROWSER = SkoobBrowser()
 atexit.register(BROWSER.close)
+
+
+# Rewrites TOKEN_CLIENT in the .env file, keeping every other line untouched
+def save_token_client(token) -> bool:
+    path = ".env"
+    line = f"TOKEN_CLIENT={token}"
+    try:
+        lines = []
+        if os.path.exists(path):
+            with open(path, "r", encoding="utf-8") as f:
+                lines = f.read().splitlines()
+        for index, current in enumerate(lines):
+            if current.strip().startswith("TOKEN_CLIENT="):
+                lines[index] = line
+                break
+        else:
+            lines.append(line)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+    except OSError as err:
+        logging.warning(f"Could not save the token to {path}: {err}")
+        return False
+    logging.info(f"Token saved to {configs.BLUE}{path}{configs.RESET}")
+    return True
+
+
+# Opens the browser to read the session token, closing it when the ISBN fallback
+# is not going to use it
+# Never logs the token itself, only its expiration date
+def get_token_from_browser() -> str:
+    logging.info("Opening the browser to get the Skoob token..")
+    try:
+        token = BROWSER.get_token()
+    except Exception as err:
+        logging.warning(f"Could not get the token from the browser: {err}")
+        token = None
+    if not token:
+        return None
+    logging.info(f"Token captured from the browser, expires at {token_expiration(token)}")
+    if not SKOOB_BROWSER_FALLBACK:
+        BROWSER.close()
+    return token
 
 
 # Requests any data of any url from skoob website

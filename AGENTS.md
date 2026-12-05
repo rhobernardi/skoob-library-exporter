@@ -35,12 +35,12 @@ It is not a web service, it has no database of its own, and it has no build step
 |---|---|---|
 | `EMAIL` | Skoob account e-mail | yes |
 | `USERID` | profile code, taken from the Skoob profile URL | yes |
-| `TOKEN_CLIENT` | **JWT** copied from the request headers of an authenticated browser session | yes |
+| `TOKEN_CLIENT` | **JWT** copied from the request headers of an authenticated browser session; written back to `.env` when captured from the browser | no, the browser finds it when it is missing or expired |
 | `SKOOB_REQUEST_DELAY` | seconds slept between books, to keep Skoob from blocking the requests (default `2`) | no |
 | `SKOOB_BROWSER_FALLBACK` | `true` reads the book page in a browser when the API has no ISBN for that book (default `false`) | no |
 | `SKOOB_HEADLESS` | `false` shows the browser window (default `true`) | no |
 
-`check_config_status()` runs first: it creates `out/` if missing, checks that the three variables are present, and calls `valid_token_client()`, which only decodes the JWT with `verify_signature=False` and checks the `exp` claim. A token that is valid on paper may still be rejected by the server — the code comment says so explicitly.
+`check_config_status()` runs first: it creates `out/` if missing, and when `TOKEN_CLIENT` is missing or expired it calls `get_token_from_browser()`, which opens a **visible** Chromium window (whatever `SKOOB_HEADLESS` says, because the login must be typed), waits for the user to log in and takes the JWT from the `Authorization` header of any request the page makes to `prd-api.skoob.com.br` — falling back to a scan of `localStorage`/`sessionStorage`/cookies for a JWT-shaped value. The captured token is written to `.env` by `save_token_client()`, which rewrites only that line, and kept in memory. `valid_token_client()` only decodes the JWT with `verify_signature=False` and checks the `exp` claim through `token_expiration()`; a token valid on paper may still be rejected by the server — the code comment says so explicitly. Only the expiration date is logged, never the token.
 
 ### Execution flow
 `python3 skoob.py` → `check_config_status()` → `main_menu()` (loop with `clear_screen()` and `input()`):

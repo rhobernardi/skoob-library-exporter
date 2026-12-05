@@ -9,7 +9,7 @@ cd reading-tracker
 source bin/activate
 
 pip install -r requirements.txt
-python3 -m playwright install chromium   # only needed for SKOOB_BROWSER_FALLBACK=true
+python3 -m playwright install chromium   # needed to read the token and for SKOOB_BROWSER_FALLBACK=true
 ```
 
 ISBN-10 and ISBN-13 come from the book API, which is not behind Cloudflare.
@@ -18,6 +18,11 @@ end of the run with an empty ISBN, and the Chromium window (Playwright) is only
 used for them when `SKOOB_BROWSER_FALLBACK=true`. The book pages are behind
 Cloudflare, so that fallback needs a visible window: run with
 `SKOOB_HEADLESS=false` and solve the challenge by hand.
+
+`TOKEN_CLIENT` can be left empty or expired: the script opens a Chromium window,
+waits for you to log in to Skoob, takes the session JWT from the requests the page
+makes (or from its storage) and writes it to `.env`. Only the expiration date is
+logged, never the token itself. A valid token in `.env` skips the browser.
 
 Optional settings:
 - `SKOOB_REQUEST_DELAY` - seconds slept between books (default `2`), used to
