@@ -62,7 +62,7 @@ It is not a web service, it has no database of its own, and it has no build step
 - The book loop uses `tqdm` and sleeps `SKOOB_REQUEST_DELAY` (plus jitter) after each book. A commented debug counter stops after 5 books.
 
 ### Important behaviors (easy to break)
-- `build_skoob_json()` **reuses** an existing JSON: if `out/skoob-data-<USERID>.json` exists, it returns its content and fetches nothing. Delete the file to force a fresh scrape.
+- `build_skoob_json()` **updates** an existing JSON instead of rebuilding it: it always reads the bookshelf (one request), keeps the per-book data of records that `is_book_complete()` accepts, and calls `fill_book_data()` only for the missing ones. Delete the file to force a fresh scrape.
 - `build_goodreads_csv()` **always overwrites** the CSV and depends on the already-built JSON.
 - `is_json_complete()` only warns (log + print) about books without ISBN/ISBN13; it returns `False` but raises nothing.
 - `build_skoob_json()` mutates each book dict (`book['ISBN']`, `book['status']`, etc.) — the saved JSON is that same mutated object.
@@ -70,6 +70,8 @@ It is not a web service, it has no database of its own, and it has no build step
 - `convert_date()` takes an ISO timestamp and returns `YYYY/MM/DD`, returning `None` when empty.
 - `save_json_file()` writes with `indent=4` and `ensure_ascii=False`.
 - The output file names are built at import time and rebuilt by `refresh_output_files()` after the profile is read; a `USERID` change at runtime without that refresh would leave the names pointing at the old user.
+- A record is matched to the shelf by `edition_id`, and after the fetch the list is deduplicated by `isbn_key()` (ISBN13, else ISBN10), so a book whose edition changed on the website updates the existing record instead of adding a second one. `total_items` is written as `len(books)`, which keeps it equal to the number of records in the file.
+- `is_book_complete()` requires an ISBN and the `reading_goal_year`, `format` and `reading_dates` keys, so a book without ISBN is fetched again on every run by design.
 - `get_isbn_from_api()` returns `None` when the API could not be read and `{}` when the API answered without ISBN. Do not merge the two: only the second means the book has no ISBN on Skoob.
 - `get_book_infos()` returns `{}` when the options request fails, so the loop uses `.get()` for `reading_goal_year`, `format` and `reading_dates`.
 - Books without ISBN are not an error: the run finishes and `is_json_complete()` lists them at the end.

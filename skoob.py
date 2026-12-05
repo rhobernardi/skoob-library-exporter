@@ -624,62 +624,117 @@ def is_json_complete(json) -> bool:
         return True
 
 
+# Returns the ISBN that identifies a book, preferring the 13 digits one
+def isbn_key(book) -> str:
+    return (book.get("ISBN13") or book.get("ISBN") or "").strip()
+
+
+# Tells if a book record already has every information collected per book
+# A book without ISBN stays incomplete on purpose: it is looked up again next run
+def is_book_complete(book) -> bool:
+    if not book:
+        return False
+    if not (book.get("ISBN") or book.get("ISBN13")):
+        return False
+    return all(key in book for key in ("reading_goal_year", "format", "reading_dates"))
+
+
+# Gets the ISBN and the options of one book and writes them into the record
+def fill_book_data(book) -> json:
+    isbn_data = get_isbn(bookid=book['edition_id'], title=book.get('title', ''))
+    more_data = get_book_infos(bookid=book['edition_id'])
+    book['ISBN'] = isbn_data['isbn10']
+    book['ISBN13'] = isbn_data['isbn13']
+    book['reading_goal_year'] = more_data.get('reading_goal_year')
+    book['format'] = more_data.get('format')
+    book['reading_dates'] = more_data.get('reading_dates')
+    return book
+
+
 # Gets all information and builds the database in JSON format
-# If file exists, return it's data
+# An existing file is updated instead of rebuilt: books already complete are kept
+# without any request and only the missing ones are fetched again
+# Books are matched by edition id and by ISBN, so a book whose edition changed on
+# the website does not become a second copy of itself
 def build_skoob_json() -> json:
-    data = load_json_file(SKOOB_JSON_DATA_FILE)
-    if data != None:
-        return data
-    # TODO Study the possibility to update json to synchronize with website if file exists
-    else:
-        logging.debug(f"Building {configs.GREEN}NEW{configs.RESET} json file")
+    existing = load_json_file(SKOOB_JSON_DATA_FILE)
+    existing_books = existing.get("books", []) if isinstance(existing, dict) else []
+    old_by_edition = {}
+    for old in existing_books:
+        if old.get("edition_id"):
+            old_by_edition.setdefault(old["edition_id"], old)
 
-        # Fetch user profile and book list
-        profile = get_profile()
-        book_list = profile['items']
-        logging.info(f"Found {configs.BLUE}{profile["total_items"]} books{configs.RESET} in your account")
+    # Fetch user profile and book list
+    profile = get_profile()
+    book_list = profile['items']
+    logging.info(f"Found {configs.BLUE}{profile['total_items']} books{configs.RESET} in your account")
 
-        # Remove some keys
-        keys_to_remove = {"cover_filename", "slug", "book_id"}
-        clean_books = [
-            {key: value for key, value in book.items() if key not in keys_to_remove}
-            for book in book_list
-        ]
+    # Remove some keys
+    keys_to_remove = {"cover_filename", "slug", "book_id"}
+    clean_books = [
+        {key: value for key, value in book.items() if key not in keys_to_remove}
+        for book in book_list
+    ]
 
+    # Books already in the file keep their data, the shelf fields are refreshed
+    entries = []
+    matched = set()
+    to_fetch = []
+    for book in clean_books:
+        old = old_by_edition.get(book['edition_id'])
+        if old is not None and id(old) not in matched:
+            matched.add(id(old))
+            book = {**old, **book}
+            if is_book_complete(old):
+                entries.append(book)
+                continue
+        entries.append(book)
+        to_fetch.append(book)
+
+    logging.info(f"Existing database: {len(entries) - len(to_fetch)} books up to date, {len(to_fetch)} to fetch or update")
+    if to_fetch:
         logging.info(f"Getting book infos.. This process can take a while")
-        # counter = 0
-        complete_books = []
-        for book in tqdm(clean_books, desc="Processing books", unit="book"):
-            isbn_data = get_isbn(bookid=book['edition_id'], title=book.get('title', ''))
-            more_data = get_book_infos(bookid=book['edition_id'])
-            book['ISBN'] = isbn_data['isbn10']
-            book['ISBN13'] = isbn_data['isbn13']
-            book['reading_goal_year'] = more_data.get('reading_goal_year')
-            book['format'] = more_data.get('format')
-            book['reading_dates'] = more_data.get('reading_dates')
+    for book in tqdm(to_fetch, desc="Processing books", unit="book"):
+        fill_book_data(book)
+        # Paces the requests to keep Skoob from blocking them
+        if SKOOB_REQUEST_DELAY > 0:
+            time.sleep(SKOOB_REQUEST_DELAY + random.uniform(0, 0.5))
 
-            complete_books.append(book)
-            # Paces the requests to keep Skoob from blocking them
-            if SKOOB_REQUEST_DELAY > 0:
-                time.sleep(SKOOB_REQUEST_DELAY + random.uniform(0, 0.5))
-            # Uncomment this for debug only
-            # if len(complete_books) == 5: # Stop search in the first 5 books
-            #     break
+    # Keeps one record per edition and per ISBN, in the order of the bookshelf
+    books = []
+    seen_editions = set()
+    seen_isbns = {}
+    for book in entries:
+        edition_id = book.get('edition_id')
+        if edition_id in seen_editions:
+            logging.warning(f"Skipping a duplicated edition {edition_id} of {book.get('title')}")
+            continue
+        seen_editions.add(edition_id)
+        isbn = isbn_key(book)
+        if isbn and isbn in seen_isbns:
+            logging.warning(f"Book {book.get('title')} is already in the database with the ISBN {isbn}, keeping one record")
+            continue
+        if isbn:
+            seen_isbns[isbn] = book
+        books.append(book)
 
-        data = {
-            "total_items": profile["total_items"],
-            "user": {
-                "email": EMAIL,
-                "id": profile['user']['id'],
-                "name": profile['user']['name'],
-                "pagemeter": profile['user']['pagemeter'],
-            },
-            "books": complete_books
-        }
+    if len(books) != profile["total_items"]:
+        logging.warning(f"The account has {profile['total_items']} books, the database has {len(books)}")
 
-        logging.info(f"Data is ready")
-        is_json_complete(data)
-        save_json_file(SKOOB_JSON_DATA_FILE, data=data)
+    data = {
+        "total_items": len(books),
+        "user": {
+            "email": EMAIL,
+            "id": profile['user']['id'],
+            "name": profile['user']['name'],
+            "pagemeter": profile['user']['pagemeter'],
+        },
+        "books": books
+    }
+
+    logging.info(f"Data is ready")
+    is_json_complete(data)
+    save_json_file(SKOOB_JSON_DATA_FILE, data=data)
     return data
 
 

@@ -53,6 +53,11 @@ Optional settings:
 python3 skoob.py
 ```
 
+Generating the database again updates the existing JSON instead of starting over:
+books that already have their ISBN and reading data are kept without any request,
+only the new or incomplete ones are fetched, and books no longer in the account
+are dropped. Delete `out/skoob-data-*.json` to force a full download.
+
 ## TODO
 - Solve all TODOs
 - Improvements
