@@ -26,6 +26,7 @@ GOODREADS_CSV_FILE = f"{OUT_FOLDER}/goodreads-library-{USERID}.csv"
 
 SKOOB_HOME_URL = "https://www.skoob.com.br/pt/"
 SKOOB_BOOK_URL = "https://www.skoob.com.br/pt/book/{bookid}"
+SKOOB_API_URL = "https://prd-api.skoob.com.br"
 SKOOB_BROWSER_PROFILE = ".skoob-browser"
 SKOOB_BROWSER_HEADLESS = os.getenv("SKOOB_HEADLESS", "true").lower() != "false"
 SKOOB_CHALLENGE_TIMEOUT = 300000
@@ -231,12 +232,34 @@ def request_url(url, params={}) -> requests.Response:
         logging.error(f"Unexpected error occurred: {err}")
 
 
-# Gets the book ISBN-10 and ISBN-13 from the book page
+# Reads the ISBN numbers from the book API, which is not behind Cloudflare
+def get_isbn_from_api(bookid) -> dict:
+    response = request_url(url=f"{SKOOB_API_URL}/api/v1/book/{bookid}")
+    if response is None:
+        return {}
+    try:
+        book = response.json()
+    except ValueError:
+        logging.debug(f"Book API did not return JSON for {bookid}")
+        return {}
+    isbn10 = book.get("isbn10") or ""
+    isbn13 = book.get("isbn13") or ""
+    if not isbn10 and not isbn13:
+        return {}
+    logging.debug(f"Found ISBN-10: {isbn10} / ISBN-13: {isbn13} in the API")
+    return {"isbn10": isbn10, "isbn13": isbn13}
+
+
+# Gets the book ISBN-10 and ISBN-13, from the API or from the book page
 def get_isbn(bookid) -> dict:
     REGEX_ISBN10 = r'"isbn10":"([\dXx]+)"'
     REGEX_ISBN13 = r'"isbn13":"([\dXx]+)"'
     REGEX_ISBN = r"ISBN-\d+:\s*([\w]+)"
     logging.debug("Searching for ISBN numbers..")
+    isbn_data = get_isbn_from_api(bookid=bookid)
+    if isbn_data:
+        return isbn_data
+    logging.debug(f"ISBN not returned by the API, reading the book page of {bookid} in the browser..")
     page = BROWSER.get_book_page(bookid=bookid)
     isbn10_match = re.search(REGEX_ISBN10, page)
     isbn13_match = re.search(REGEX_ISBN13, page)
@@ -310,9 +333,6 @@ def build_skoob_json() -> json:
     # TODO Study the possibility to update json to synchronize with website if file exists
     else:
         logging.debug(f"Building {configs.GREEN}NEW{configs.RESET} json file")
-
-        # Starts the browser first, so the Cloudflare challenge is solved before reading anything
-        BROWSER.start()
 
         # Fetch user profile and book list
         profile = get_profile()
