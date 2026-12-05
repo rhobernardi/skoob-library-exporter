@@ -31,8 +31,13 @@ text in the gitignored `.env`: leaving it out and letting the browser capture th
 token is the safer option. Accounts without a Skoob password can only log in by
 the e-mail code, so the browser is used for them.
 
-`USERID` can be left empty as well: the script reads it from the logged in
-profile (`GET /api/v1/user/me`) and writes it to `.env`.
+`USERID` and `SKOOB_USERNAME` are read from the logged in profile
+(`GET /api/v1/user/me`) on every run and written to `.env`, so a wrong value
+there is corrected. The output files are named after both:
+`out/skoob-data-<userid>-<username>.json` and
+`out/goodreads-library-<userid>-<username>.csv`, with the username lowercased
+and without accents. `SKOOB_USERNAME` is not called `USERNAME` on purpose: on
+Windows that variable already exists and `python-dotenv` does not overwrite it.
 
 Optional settings:
 - `PASSWORD` - Skoob password, used to log in and get a token when the one in

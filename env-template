@@ -1,4 +1,5 @@
 EMAIL=email@email.com
 USERID=profile_code_like_7345a1ce0df52513449ba330
+SKOOB_USERNAME=optional_name_filled_automatically
 TOKEN_CLIENT=login_and_paste_jwt_token_here
 PASSWORD=optional_skoob_password
