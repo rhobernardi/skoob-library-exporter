@@ -1,0 +1,109 @@
+# AGENTS.md
+
+Instructions and context for AI agents (Freebuff, Codebuff, Claude, Copilot, Cursor, etc.) working in this repository.
+
+---
+
+## 1. Project context
+
+### What it is
+
+`skoob-exporter` is a Python command-line script that exports a **Skoob** bookshelf to:
+
+1. A **JSON** backup (`out/skoob-data-<USERID>.json`);
+2. A **CSV in the Goodreads import format** (`out/goodreads-library-<USERID>.csv`).
+
+It is not a web service, it has no database of its own, and it has no build step. The JSON file in `out/` is the only persistence.
+
+### Stack
+- **Python 3** (f-strings and `datetime.timezone`, so 3.9+ in practice).
+- No framework, no project manager, no automated tests, no CI.
+- Dependencies pinned in `requirements.txt`: `requests`, `PyJWT`, `python-dotenv`, `tqdm`, `urllib3`, `certifi`, `charset-normalizer`, `idna`, `colorama`.
+- Setup: `python3 -m venv reading-tracker` → `source bin/activate` → `pip install -r requirements.txt`.
+
+### File layout
+| File | Role |
+|---|---|
+| `skoob.py` | The whole program: config checks, Skoob scraping, JSON and CSV generation, CLI menu. |
+| `configs.py` | Only `logging` configuration and ANSI color codes (`RESET`, `RED`, `GREEN`, `YELLOW`, `BLUE`, `GRAY`). |
+| `requirements.txt` | Pinned dependencies. |
+| `env-template` | Model for the environment variables, copied to `.env`. |
+| `.gitignore` | Standard Python template; ignores `.env`. Note: `out/` is **not** listed. |
+
+### Environment variables (`.env`, loaded with `python-dotenv`)
+| Variable | Where it comes from | Required |
+|---|---|---|
+| `EMAIL` | Skoob account e-mail | yes |
+| `USERID` | profile code, taken from the Skoob profile URL | yes |
+| `TOKEN_CLIENT` | **JWT** copied from the request headers of an authenticated browser session | yes |
+
+`check_config_status()` runs first: it creates `out/` if missing, checks that the three variables are present, and calls `valid_token_client()`, which only decodes the JWT with `verify_signature=False` and checks the `exp` claim. A token that is valid on paper may still be rejected by the server — the code comment says so explicitly.
+
+### Execution flow
+`python3 skoob.py` → `check_config_status()` → `main_menu()` (loop with `clear_screen()` and `input()`):
+
+- `[1] Check existent Skoob database` → `check_database()` → loads the JSON and runs `is_json_complete()`.
+- `[2] Generate new Skoob local database` → `generate_skoob_json()` → `build_skoob_json()`.
+- `[3] Generate new Goodreads CSV file` → `generate_csv_goodreads()` → `build_goodreads_csv()`.
+- `[0] Exit`.
+
+### Endpoints and scraping
+- Full bookshelf: `GET https://prd-api.skoob.com.br/api/v1/bookshelf` with `limit=15000` (single page), `bookshelf_type=book`, `user_id=USERID`, `filter=all`, `search_type=title`.
+- Book options: `GET https://prd-api.skoob.com.br/api/v1/book/{edition_id}/options` (returns `reading_goal_year`, `format`, `reading_dates`).
+- ISBN: `GET https://www.skoob.com.br/pt/book/{edition_id}` plus the regex `ISBN-\d+:\s*([\w]+)` over the HTML.
+- `request_url()` centralizes headers (Chrome `User-Agent`, `Authorization: TOKEN_CLIENT`, Skoob `Origin`/`Referer`, `Accept-Language: pt-BR`) and handles `Timeout`/`HTTPError` through `logging`. 200s timeout.
+- The book loop uses `tqdm`. There is a commented-out random `sleep` block to avoid server blocking, plus a debug counter that stops after 5 books.
+
+### Important behaviors (easy to break)
+- `build_skoob_json()` **reuses** an existing JSON: if `out/skoob-data-<USERID>.json` exists, it returns its content and fetches nothing. Delete the file to force a fresh scrape.
+- `build_goodreads_csv()` **always overwrites** the CSV and depends on the already-built JSON.
+- `is_json_complete()` only warns (log + print) about books without ISBN/ISBN13; it returns `False` but raises nothing.
+- `build_skoob_json()` mutates each book dict (`book['ISBN']`, `book['status']`, etc.) — the saved JSON is that same mutated object.
+- The CSV fills only a subset of the Goodreads header columns; the rest stay empty. Status mapping: `want_to_read→to-read`, `reading→currently-reading`, `read→read`.
+- `convert_date()` takes an ISO timestamp and returns `YYYY/MM/DD`, returning `None` when empty.
+- `save_json_file()` writes with `indent=4` and `ensure_ascii=False`.
+- There is no error handling when `request_url()` returns `None` (e.g. `get_book_infos()` calls `.json()` directly).
+
+### Code conventions
+- **Everything is written in English**: code, comments, log messages, CLI text and documentation. See rule 2.4.
+- Log colors come from `configs.py`, interpolated with `{configs.COLOR}...{configs.RESET}`.
+- The menu UI uses `print` + `input` with emojis (`❌`, `⚠️`) and `"=" * 40` section rules.
+- Small functions, each preceded by a one-line `#` comment stating its purpose; sections separated by `# --- CONSTANTS ---`, `# --- FUNCTIONS ---`, `# --- USER INTERFACE ---`, `# --- MAIN FUNCTION ---`.
+- Occasional type hints (`-> bool`, `-> json`), double quotes, 4-space indentation.
+
+### Known issues / backlog
+- `README.md` and the end of `skoob.py` carry the same TODO list: solve all TODOs, improvements, bugfixes.
+- TODO in code: check JWT validity before start (partially done), sync an existing JSON with the site, `started_at` is not being written to the CSV.
+- No tests, no linter, no automated check: any change must be validated by running the script (`python3 skoob.py`) with a valid `.env`.
+- The user's e-mail is written into the output JSON — be careful when sharing that file.
+
+---
+
+## 2. Rules for AI agents
+
+### 2.1 Commits and push only on `ai-dev`
+- AI agents may **only commit and push on the `ai-dev` branch**.
+- Never commit or push on `main`, `development`, `freebuff/*` or any other branch.
+- If `ai-dev` does not exist, create it from `main` (`git checkout -b ai-dev`) before committing.
+- Never `git push --force`, and never rewrite history (`rebase`, `reset --hard`) on remote branches.
+- Code edits themselves may be made on the current working branch; commits and pushes are restricted to `ai-dev`.
+
+### 2.2 Two-step confirmation (required on every prompt)
+1. **Before changing anything**, state exactly what will change: files, functions and the expected effect on behavior. Be specific, not generic.
+2. **Wait for the user's confirmation.** Do not edit anything until there is an explicit confirmation.
+3. If the user wants to change the plan, ask for an opinion or propose a different idea, discuss/adjust the plan and **wait for a new confirmation** before applying.
+4. Only after that confirmation, **apply the changes**.
+5. Once applied, **stop and present the result** (diff/summary of what changed, files touched, how to validate). Do not commit and do not push at this point.
+6. **Wait for the user to review the code and give a second confirmation.** Only then commit and push — and only on the `ai-dev` branch, as per 2.1.
+
+Cycle summary: **announce → confirm → apply → review → confirm again → commit/push on `ai-dev`**.
+
+### 2.3 Secrets and sensitive data
+- Never commit `.env`, and never write real `TOKEN_CLIENT`, `EMAIL` or `USERID` values into code, logs, tests, messages or chat.
+- Always use `env-template` as the reference for variable names.
+- Files generated in `out/` contain the user's e-mail and personal reading data: do not commit them and do not paste them into conversations.
+
+### 2.4 Language
+- **All code and documentation in this repository must be written in English**: identifiers, comments, docstrings, log messages, CLI/menu text, commit messages, `README.md` and this file.
+- Portuguese is only acceptable in conversation with the project owner, never in the repository.
+- Existing Portuguese content should be translated when it is touched, unless a task explicitly says otherwise.
