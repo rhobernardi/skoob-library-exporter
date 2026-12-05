@@ -42,7 +42,7 @@ SKOOB_RETRY_STATUS = (403, 429, 500, 502, 503, 504)
 # --- FUNCTIONS ---
 # Initial checks
 def check_config_status():
-    global TOKEN_CLIENT
+    global TOKEN_CLIENT, USERID
     logging.debug(f"Checking configs before start..")
     if not os.path.exists(OUT_FOLDER):
         logging.warning(f"Out folder {OUT_FOLDER}/ not found. Creating..")
@@ -63,8 +63,13 @@ def check_config_status():
         TOKEN_CLIENT = new_token
         save_token_client(TOKEN_CLIENT)
     if not USERID:
-        logging.critical(f"USERID is not set in env file. Please, login using a browser and get the {configs.RED}USERID{configs.RESET} from your profile's URL.")
-        exit(1)
+        logging.warning(f"USERID is not set in env file. Reading it from the API..")
+        USERID = get_userid_from_api(TOKEN_CLIENT)
+        if not USERID:
+            logging.critical(f"USERID is not set in env file. Please, login using a browser and get the {configs.RED}USERID{configs.RESET} from your profile's URL.")
+            exit(1)
+        save_env_value("USERID", USERID)
+    refresh_output_files()
     if not EMAIL:
         logging.critical(f"EMAIL is not set in env file. Please, add your {configs.RED}EMAIL{configs.RESET} to env file.")
         exit(1)
@@ -311,17 +316,17 @@ BROWSER = SkoobBrowser()
 atexit.register(BROWSER.close)
 
 
-# Rewrites TOKEN_CLIENT in the .env file, keeping every other line untouched
-def save_token_client(token) -> bool:
+# Rewrites one variable in the .env file, keeping every other line untouched
+def save_env_value(name, value) -> bool:
     path = ".env"
-    line = f"TOKEN_CLIENT={token}"
+    line = f"{name}={value}"
     try:
         lines = []
         if os.path.exists(path):
             with open(path, "r", encoding="utf-8") as f:
                 lines = f.read().splitlines()
         for index, current in enumerate(lines):
-            if current.strip().startswith("TOKEN_CLIENT="):
+            if current.strip().startswith(f"{name}="):
                 lines[index] = line
                 break
         else:
@@ -331,8 +336,61 @@ def save_token_client(token) -> bool:
     except OSError as err:
         logging.warning(f"Could not save the token to {path}: {err}")
         return False
-    logging.info(f"Token saved to {configs.BLUE}{path}{configs.RESET}")
+    logging.info(f"{name} saved to {configs.BLUE}{path}{configs.RESET}")
     return True
+
+
+# Saves the token with the name the program reads it from
+def save_token_client(token) -> bool:
+    return save_env_value("TOKEN_CLIENT", token)
+
+
+# Rebuilds the output file names, which are built at import time with USERID
+def refresh_output_files():
+    global SKOOB_JSON_DATA_FILE, GOODREADS_CSV_FILE
+    SKOOB_JSON_DATA_FILE = f"{OUT_FOLDER}/skoob-data-{USERID}.json"
+    GOODREADS_CSV_FILE = f"{OUT_FOLDER}/goodreads-library-{USERID}.csv"
+
+
+# Reads the logged in user code from the API, so USERID does not need to be
+# copied from the profile URL
+# Never logs the response values, only its keys when the code is not found
+def get_userid_from_api(token) -> str:
+    if not token:
+        return None
+    logging.info("Reading the user code from the API..")
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Authorization": token,
+        "Origin": "https://skoob.com.br",
+        "Referer": "https://skoob.com.br/",
+        "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8"
+    }
+    try:
+        response = requests.get(url=f"{SKOOB_API_URL}/api/v1/user/me", headers=headers, timeout=60)
+    except requests.exceptions.RequestException as err:
+        logging.warning(f"Could not reach the user API: {err}")
+        return None
+    if response.status_code != 200:
+        logging.warning(f"The user API answered {response.status_code}")
+        return None
+    try:
+        profile = response.json() or {}
+    except ValueError:
+        logging.error("The user API did not return JSON")
+        return None
+    sources = [profile]
+    for key in ("user", "data"):
+        if isinstance(profile.get(key), dict):
+            sources.append(profile[key])
+    for source in sources:
+        for key in ("id", "user_id", "userId", "_id"):
+            if source.get(key):
+                logging.info(f"User code found in the API ({key})")
+                return str(source[key])
+    logging.warning(f"Could not find the user code in the API, keys returned: {sorted(profile.keys())}")
+    return None
 
 
 # Logs in with the account password, which the API accepts without Cloudflare

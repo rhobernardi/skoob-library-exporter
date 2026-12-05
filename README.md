@@ -31,6 +31,9 @@ text in the gitignored `.env`: leaving it out and letting the browser capture th
 token is the safer option. Accounts without a Skoob password can only log in by
 the e-mail code, so the browser is used for them.
 
+`USERID` can be left empty as well: the script reads it from the logged in
+profile (`GET /api/v1/user/me`) and writes it to `.env`.
+
 Optional settings:
 - `PASSWORD` - Skoob password, used to log in and get a token when the one in
   `.env` is missing or expired (default: not set, the browser is used instead).
