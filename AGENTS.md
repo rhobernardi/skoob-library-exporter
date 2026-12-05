@@ -36,6 +36,9 @@ It is not a web service, it has no database of its own, and it has no build step
 | `EMAIL` | Skoob account e-mail | yes |
 | `USERID` | profile code, taken from the Skoob profile URL | yes |
 | `TOKEN_CLIENT` | **JWT** copied from the request headers of an authenticated browser session | yes |
+| `SKOOB_REQUEST_DELAY` | seconds slept between books, to keep Skoob from blocking the requests (default `2`) | no |
+| `SKOOB_BROWSER_FALLBACK` | `true` reads the book page in a browser when the API has no ISBN for that book (default `false`) | no |
+| `SKOOB_HEADLESS` | `false` shows the browser window (default `true`) | no |
 
 `check_config_status()` runs first: it creates `out/` if missing, checks that the three variables are present, and calls `valid_token_client()`, which only decodes the JWT with `verify_signature=False` and checks the `exp` claim. A token that is valid on paper may still be rejected by the server — the code comment says so explicitly.
 
@@ -50,9 +53,9 @@ It is not a web service, it has no database of its own, and it has no build step
 ### Endpoints and scraping
 - Full bookshelf: `GET https://prd-api.skoob.com.br/api/v1/bookshelf` with `limit=15000` (single page), `bookshelf_type=book`, `user_id=USERID`, `filter=all`, `search_type=title`.
 - Book options: `GET https://prd-api.skoob.com.br/api/v1/book/{edition_id}/options` (returns `reading_goal_year`, `format`, `reading_dates`).
-- ISBN: `GET https://www.skoob.com.br/pt/book/{edition_id}` plus the regex `ISBN-\d+:\s*([\w]+)` over the HTML.
-- `request_url()` centralizes headers (Chrome `User-Agent`, `Authorization: TOKEN_CLIENT`, Skoob `Origin`/`Referer`, `Accept-Language: pt-BR`) and handles `Timeout`/`HTTPError` through `logging`. 200s timeout.
-- The book loop uses `tqdm`. There is a commented-out random `sleep` block to avoid server blocking, plus a debug counter that stops after 5 books.
+- ISBN: `GET https://prd-api.skoob.com.br/api/v1/book/{edition_id}` returns `isbn10` and `isbn13` and is **not** behind Cloudflare. The book page (`https://www.skoob.com.br/pt/book/{edition_id}`, regex `ISBN-\d+:\s*([\w]+)`) is only read through Playwright when `SKOOB_BROWSER_FALLBACK=true`, because it is behind Cloudflare and the headless window cannot solve the challenge.
+- `request_url()` centralizes headers (Chrome `User-Agent`, `Authorization: TOKEN_CLIENT`, Skoob `Origin`/`Referer`, `Accept-Language: pt-BR`) and handles `Timeout`/`HTTPError` through `logging`. 200s timeout. `retries=N` retries `403/429/5xx` and timeouts after the `SKOOB_RETRY_DELAYS` backoff (15/30/60/120/300s).
+- The book loop uses `tqdm` and sleeps `SKOOB_REQUEST_DELAY` (plus jitter) after each book. A commented debug counter stops after 5 books.
 
 ### Important behaviors (easy to break)
 - `build_skoob_json()` **reuses** an existing JSON: if `out/skoob-data-<USERID>.json` exists, it returns its content and fetches nothing. Delete the file to force a fresh scrape.
@@ -62,7 +65,9 @@ It is not a web service, it has no database of its own, and it has no build step
 - The CSV fills only a subset of the Goodreads header columns; the rest stay empty. Status mapping: `want_to_read→to-read`, `reading→currently-reading`, `read→read`.
 - `convert_date()` takes an ISO timestamp and returns `YYYY/MM/DD`, returning `None` when empty.
 - `save_json_file()` writes with `indent=4` and `ensure_ascii=False`.
-- There is no error handling when `request_url()` returns `None` (e.g. `get_book_infos()` calls `.json()` directly).
+- `get_isbn_from_api()` returns `None` when the API could not be read and `{}` when the API answered without ISBN. Do not merge the two: only the second means the book has no ISBN on Skoob.
+- `get_book_infos()` returns `{}` when the options request fails, so the loop uses `.get()` for `reading_goal_year`, `format` and `reading_dates`.
+- Books without ISBN are not an error: the run finishes and `is_json_complete()` lists them at the end.
 
 ### Code conventions
 - **Everything is written in English**: code, comments, log messages, CLI text and documentation. See rule 2.4.

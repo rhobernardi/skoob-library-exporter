@@ -29,7 +29,12 @@ SKOOB_BOOK_URL = "https://www.skoob.com.br/pt/book/{bookid}"
 SKOOB_API_URL = "https://prd-api.skoob.com.br"
 SKOOB_BROWSER_PROFILE = ".skoob-browser"
 SKOOB_BROWSER_HEADLESS = os.getenv("SKOOB_HEADLESS", "true").lower() != "false"
+SKOOB_BROWSER_FALLBACK = os.getenv("SKOOB_BROWSER_FALLBACK", "false").lower() == "true"
 SKOOB_CHALLENGE_TIMEOUT = 300000
+SKOOB_REQUEST_DELAY = float(os.getenv("SKOOB_REQUEST_DELAY", "2"))
+SKOOB_API_RETRIES = 2
+SKOOB_RETRY_DELAYS = (15, 30, 60, 120, 300)
+SKOOB_RETRY_STATUS = (403, 429, 500, 502, 503, 504)
 
 
 # --- FUNCTIONS ---
@@ -152,6 +157,8 @@ class SkoobBrowser:
         waited = 0
         if not self._is_skoob_page():
             logging.info(f"Cloudflare challenge found, solve it in the browser window (waiting up to {timeout // 1000}s)..")
+            if SKOOB_BROWSER_HEADLESS:
+                logging.warning(f"The window is headless, so the challenge cannot be solved by hand. Run with {configs.RED}SKOOB_HEADLESS=false{configs.RESET} to see it.")
         while not self._is_skoob_page() and waited < timeout:
             self._page.wait_for_timeout(1000)
             waited += 1000
@@ -210,7 +217,9 @@ atexit.register(BROWSER.close)
 
 
 # Requests any data of any url from skoob website
-def request_url(url, params={}) -> requests.Response:
+# Cloudflare answers 403/429 when it thinks the requests are too fast, so those
+# answers are retried after a backoff instead of failing the whole book
+def request_url(url, params={}, retries=0) -> requests.Response:
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
         "Authorization": TOKEN_CLIENT,
@@ -219,29 +228,42 @@ def request_url(url, params={}) -> requests.Response:
         "Accept": "application/json, text/plain, */*",
         "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8"
     }
-    try:
-        response = requests.get(url=url, params=params, headers=headers, timeout=200)
-        response.raise_for_status()
-        return response
-    except requests.exceptions.Timeout as err:
-        logging.warning(f"Timeout reached: {err}")
-    except requests.exceptions.HTTPError as err:
-        logging.error(f"Error found: {err}")
-        logging.error(f"Server response: {response.text}")
-    except Exception as err:
-        logging.error(f"Unexpected error occurred: {err}")
+    response = None
+    for attempt in range(retries + 1):
+        try:
+            response = requests.get(url=url, params=params, headers=headers, timeout=200)
+            response.raise_for_status()
+            return response
+        except requests.exceptions.Timeout as err:
+            logging.warning(f"Timeout reached: {err}")
+        except requests.exceptions.HTTPError as err:
+            logging.error(f"Error found: {err}")
+            logging.error(f"Server response: {response.text}")
+            if response.status_code not in SKOOB_RETRY_STATUS:
+                return None
+        except Exception as err:
+            logging.error(f"Unexpected error occurred: {err}")
+            return None
+        if attempt < retries:
+            wait = SKOOB_RETRY_DELAYS[min(attempt, len(SKOOB_RETRY_DELAYS) - 1)] + random.uniform(0, 5)
+            logging.warning(f"Skoob did not answer as expected, waiting {wait:.0f}s before retrying ({attempt + 1}/{retries})..")
+            time.sleep(wait)
+    logging.error(f"Giving up on {url} after {retries + 1} attempts")
+    return None
 
 
 # Reads the ISBN numbers from the book API, which is not behind Cloudflare
+# Returns None when the API could not be read, so a blocked request is not
+# mistaken for a book that has no ISBN
 def get_isbn_from_api(bookid) -> dict:
-    response = request_url(url=f"{SKOOB_API_URL}/api/v1/book/{bookid}")
+    response = request_url(url=f"{SKOOB_API_URL}/api/v1/book/{bookid}", retries=SKOOB_API_RETRIES)
     if response is None:
-        return {}
+        return None
     try:
         book = response.json()
     except ValueError:
-        logging.debug(f"Book API did not return JSON for {bookid}")
-        return {}
+        logging.error(f"Book API did not return JSON for {bookid}")
+        return None
     isbn10 = book.get("isbn10") or ""
     isbn13 = book.get("isbn13") or ""
     if not isbn10 and not isbn13:
@@ -251,14 +273,22 @@ def get_isbn_from_api(bookid) -> dict:
 
 
 # Gets the book ISBN-10 and ISBN-13, from the API or from the book page
-def get_isbn(bookid) -> dict:
+def get_isbn(bookid, title="") -> dict:
     REGEX_ISBN10 = r'"isbn10":"([\dXx]+)"'
     REGEX_ISBN13 = r'"isbn13":"([\dXx]+)"'
     REGEX_ISBN = r"ISBN-\d+:\s*([\w]+)"
     logging.debug("Searching for ISBN numbers..")
     isbn_data = get_isbn_from_api(bookid=bookid)
+    if isbn_data is None:
+        logging.error(f"The book API could not be read for {bookid}, leaving its ISBN empty")
+        return {"isbn10": "", "isbn13": ""}
     if isbn_data:
         return isbn_data
+    # Some editions have no ISBN registered on Skoob, so the book page is only
+    # read when the browser fallback is enabled: the page is behind Cloudflare
+    if not SKOOB_BROWSER_FALLBACK:
+        logging.warning(f"No ISBN registered for {title or bookid} ({bookid}), leaving it empty. Run with {configs.RED}SKOOB_BROWSER_FALLBACK=true{configs.RESET} to read the book page in a browser.")
+        return {"isbn10": "", "isbn13": ""}
     logging.debug(f"ISBN not returned by the API, reading the book page of {bookid} in the browser..")
     page = BROWSER.get_book_page(bookid=bookid)
     isbn10_match = re.search(REGEX_ISBN10, page)
@@ -284,8 +314,15 @@ def get_isbn(bookid) -> dict:
 def get_book_infos(bookid) -> json:
     logging.debug("Getting book info..")
     url = f"https://prd-api.skoob.com.br/api/v1/book/{bookid}/options"
-    json = request_url(url=url).json()
-    return json
+    response = request_url(url=url, retries=SKOOB_API_RETRIES)
+    if response is None:
+        logging.error(f"The book options could not be read for {bookid}, leaving them empty")
+        return {}
+    try:
+        return response.json()
+    except ValueError:
+        logging.error(f"The book options did not return JSON for {bookid}, leaving them empty")
+        return {}
 
 
 # Gets full profile with complete book list
@@ -350,22 +387,21 @@ def build_skoob_json() -> json:
         # counter = 0
         complete_books = []
         for book in tqdm(clean_books, desc="Processing books", unit="book"):
-            isbn_data = get_isbn(bookid=book['edition_id'])
+            isbn_data = get_isbn(bookid=book['edition_id'], title=book.get('title', ''))
             more_data = get_book_infos(bookid=book['edition_id'])
             book['ISBN'] = isbn_data['isbn10']
             book['ISBN13'] = isbn_data['isbn13']
-            book['reading_goal_year'] = more_data['reading_goal_year']
-            book['format'] = more_data['format']
-            book['reading_dates'] = more_data['reading_dates']
+            book['reading_goal_year'] = more_data.get('reading_goal_year')
+            book['format'] = more_data.get('format')
+            book['reading_dates'] = more_data.get('reading_dates')
 
             complete_books.append(book)
-            # This is for avoid being caught by server while scraping data
-            # Uncomment this part and the counter if needed
-            # if counter % 3 == 0:
-            #     time.sleep(random.randint(10,40))
-            # counter+=1
-            # if counter == 5: # Stop search in the first 25 books
-            #     break         # Uncomment this for debug only
+            # Paces the requests to keep Skoob from blocking them
+            if SKOOB_REQUEST_DELAY > 0:
+                time.sleep(SKOOB_REQUEST_DELAY + random.uniform(0, 0.5))
+            # Uncomment this for debug only
+            # if len(complete_books) == 5: # Stop search in the first 5 books
+            #     break
 
         data = {
             "total_items": profile["total_items"],
