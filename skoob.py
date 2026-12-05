@@ -28,6 +28,10 @@ SKOOB_HOME_URL = "https://www.skoob.com.br/pt/"
 SKOOB_BOOK_URL = "https://www.skoob.com.br/pt/book/{bookid}"
 SKOOB_BROWSER_PROFILE = ".skoob-browser"
 SKOOB_BROWSER_HEADLESS = os.getenv("SKOOB_HEADLESS", "true").lower() != "false"
+SKOOB_CHALLENGE_TIMEOUT = 90000
+SKOOB_CHALLENGE_TITLES = ("just a moment", "attention required")
+SKOOB_CHALLENGE_SELECTORS = "#challenge-running, #cf-challenge-running, #challenge-stage, .cf-browser-verification"
+SKOOB_RSC_RETRY_DELAYS = (2000, 4000, 8000)
 
 
 # --- FUNCTIONS ---
@@ -123,27 +127,59 @@ class SkoobBrowser:
         )
         self._page = self._context.pages[0] if self._context.pages else self._context.new_page()
         self._page.goto(SKOOB_HOME_URL, wait_until="domcontentloaded", timeout=60000)
-        self._wait_cloudflare()
+        if not self._wait_cloudflare():
+            # The clearance cookie is only written once the challenge is solved
+            logging.info(f"Reloading the home page to solve the Cloudflare challenge again..")
+            self._page.reload(wait_until="domcontentloaded", timeout=60000)
+            if not self._wait_cloudflare():
+                logging.critical(f"Cloudflare is not letting the browser through. Run again with {configs.RED}SKOOB_HEADLESS=false{configs.RESET} to solve the challenge in a visible window.")
+                exit(1)
+        logging.info(f"Cloudflare is cleared, reading the book pages..")
         return self
 
-    # Waits until the Cloudflare interstitial is gone
-    def _wait_cloudflare(self, timeout=30000):
+    # Tells if the current page is still the Cloudflare challenge page
+    def _is_challenge_page(self):
+        try:
+            title = self._page.title().lower()
+        except Exception:
+            return True
+        if any(text in title for text in SKOOB_CHALLENGE_TITLES):
+            return True
+        try:
+            return self._page.locator(SKOOB_CHALLENGE_SELECTORS).count() > 0
+        except Exception:
+            return False
+
+    # Waits until the Cloudflare challenge is solved and the real page is loaded
+    def _wait_cloudflare(self, timeout=SKOOB_CHALLENGE_TIMEOUT):
         waited = 0
-        while "Just a moment" in self._page.title() and waited < timeout:
+        while self._is_challenge_page() and waited < timeout:
             self._page.wait_for_timeout(1000)
             waited += 1000
+        if self._is_challenge_page():
+            logging.warning(f"Cloudflare challenge not solved after {timeout / 1000}s")
+            return False
         if waited:
             logging.debug(f"Cloudflare challenge solved after {waited / 1000}s")
-        return waited < timeout
+        return True
 
     # Returns the book page, preferring the smaller Next.js RSC payload
     def get_book_page(self, bookid) -> str:
         if self._page is None:
             self.start()
         url = SKOOB_BOOK_URL.format(bookid=bookid)
-        response = self._context.request.get(f"{url}?_rsc=1", headers={"RSC": "1"}, timeout=60000)
-        if response.ok and "text/x-component" in response.headers.get("content-type", ""):
-            return response.text()
+        rsc_url = f"{url}?_rsc=1"
+        headers = {"RSC": "1"}
+        for delay in (0,) + SKOOB_RSC_RETRY_DELAYS:
+            if delay:
+                logging.debug(f"Waiting {delay / 1000}s for Cloudflare before reading the book page of {bookid} again..")
+                self._page.wait_for_timeout(delay)
+                self._wait_cloudflare()
+            response = self._context.request.get(rsc_url, headers=headers, timeout=60000)
+            content_type = response.headers.get("content-type", "")
+            if response.ok and "text/x-component" in content_type:
+                return response.text()
+            logging.debug(f"RSC payload unavailable for {bookid}: status {response.status}, content-type {content_type}")
         logging.debug(f"RSC payload unavailable, loading the book page of {bookid} in the browser..")
         self._page.goto(url, wait_until="domcontentloaded", timeout=60000)
         self._wait_cloudflare()
