@@ -24,7 +24,16 @@ waits for you to log in to Skoob, takes the session JWT from the requests the pa
 makes (or from its storage) and writes it to `.env`. Only the expiration date is
 logged, never the token itself. A valid token in `.env` skips the browser.
 
+If `PASSWORD` is also set, the script logs in with `EMAIL` + `PASSWORD` against
+`/api/v1/user/signin-by-password` (not behind Cloudflare) and saves the returned
+token, so no window opens while the token is valid. The password stays in plain
+text in the gitignored `.env`: leaving it out and letting the browser capture the
+token is the safer option. Accounts without a Skoob password can only log in by
+the e-mail code, so the browser is used for them.
+
 Optional settings:
+- `PASSWORD` - Skoob password, used to log in and get a token when the one in
+  `.env` is missing or expired (default: not set, the browser is used instead).
 - `SKOOB_REQUEST_DELAY` - seconds slept between books (default `2`), used to
   keep Skoob from blocking the requests.
 - `SKOOB_BROWSER_FALLBACK` - `true` reads the book page in a browser when the

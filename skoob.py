@@ -19,6 +19,7 @@ load_dotenv()
 EMAIL = os.getenv("EMAIL")
 USERID = os.getenv("USERID")
 TOKEN_CLIENT = os.getenv("TOKEN_CLIENT")
+PASSWORD = os.getenv("PASSWORD")
 
 OUT_FOLDER = "out"
 SKOOB_JSON_DATA_FILE = f"{OUT_FOLDER}/skoob-data-{USERID}.json"
@@ -47,15 +48,15 @@ def check_config_status():
         logging.warning(f"Out folder {OUT_FOLDER}/ not found. Creating..")
         os.makedirs(OUT_FOLDER)
     if not TOKEN_CLIENT:
-        logging.warning(f"TOKEN_CLIENT is not set in env file. Opening the browser to get it..")
-        TOKEN_CLIENT = get_token_from_browser()
+        logging.warning(f"TOKEN_CLIENT is not set in env file. Trying to log in..")
+        TOKEN_CLIENT = login_with_password() or get_token_from_browser()
         if not TOKEN_CLIENT:
             logging.critical(f"TOKEN_CLIENT is not set in env file. Please, login using a browser and get the {configs.RED}JWT token{configs.RESET} from the headers.")
             exit(1)
         save_token_client(TOKEN_CLIENT)
     if not valid_token_client(TOKEN_CLIENT):
-        logging.warning(f"TOKEN_CLIENT is expired. Opening the browser to get a new one..")
-        new_token = get_token_from_browser()
+        logging.warning(f"TOKEN_CLIENT is expired. Trying to log in again..")
+        new_token = login_with_password() or get_token_from_browser()
         if not new_token:
             logging.critical(f"TOKEN_CLIENT is expired or not valid. Please, login again using a browser and get the {configs.RED}new JWT token{configs.RESET} from the headers.")
             exit(1)
@@ -332,6 +333,51 @@ def save_token_client(token) -> bool:
         return False
     logging.info(f"Token saved to {configs.BLUE}{path}{configs.RESET}")
     return True
+
+
+# Logs in with the account password, which the API accepts without Cloudflare
+# One attempt only, so a wrong password does not risk a lockout
+# Never logs the password or the token, only the expiration date
+def login_with_password() -> str:
+    if not EMAIL or not PASSWORD:
+        logging.debug("EMAIL or PASSWORD not set, skipping the password login")
+        return None
+    logging.info("Logging in with the account password..")
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Origin": "https://skoob.com.br",
+        "Referer": "https://skoob.com.br/",
+        "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
+        "Content-Type": "application/json",
+        "platform-origin-login": "web"
+    }
+    try:
+        response = requests.post(
+            url=f"{SKOOB_API_URL}/api/v1/user/signin-by-password",
+            json={"email": EMAIL, "password": PASSWORD},
+            headers=headers,
+            timeout=60
+        )
+    except requests.exceptions.RequestException as err:
+        logging.warning(f"Could not reach the login API: {err}")
+        return None
+    if response.status_code == 404:
+        logging.warning(f"The login API did not find this e-mail, check {configs.RED}EMAIL{configs.RESET} in env file")
+        return None
+    if response.status_code != 200:
+        logging.warning(f"The login API answered {response.status_code}, check {configs.RED}EMAIL{configs.RESET} and {configs.RED}PASSWORD{configs.RESET} in env file")
+        return None
+    try:
+        token = (response.json() or {}).get("token")
+    except ValueError:
+        logging.error("The login API did not return JSON")
+        return None
+    if not is_token_active(token):
+        logging.warning("The login API did not return a valid token")
+        return None
+    logging.info(f"Logged in with the password, the token expires at {token_expiration(token)}")
+    return token
 
 
 # Opens the browser to read the session token, closing it when the ISBN fallback
