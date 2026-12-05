@@ -4,6 +4,7 @@ import csv
 import jwt
 import json
 import time
+import atexit
 import random
 import logging
 import configs
@@ -22,6 +23,11 @@ TOKEN_CLIENT = os.getenv("TOKEN_CLIENT")
 OUT_FOLDER = "out"
 SKOOB_JSON_DATA_FILE = f"{OUT_FOLDER}/skoob-data-{USERID}.json"
 GOODREADS_CSV_FILE = f"{OUT_FOLDER}/goodreads-library-{USERID}.csv"
+
+SKOOB_HOME_URL = "https://www.skoob.com.br/pt/"
+SKOOB_BOOK_URL = "https://www.skoob.com.br/pt/book/{bookid}"
+SKOOB_BROWSER_PROFILE = ".skoob-browser"
+SKOOB_BROWSER_HEADLESS = os.getenv("SKOOB_HEADLESS", "true").lower() != "false"
 
 
 # --- FUNCTIONS ---
@@ -89,6 +95,76 @@ def save_json_file(filename, data):
     return
 
 
+# --- BROWSER ---
+# Cloudflare blocks plain requests on the book pages, so one Chromium instance is kept alive
+# to solve the challenge once and then read the pages through its cookies
+class SkoobBrowser:
+    def __init__(self):
+        self._playwright = None
+        self._context = None
+        self._page = None
+
+    # Starts Chromium and solves the Cloudflare challenge on the home page
+    def start(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            logging.critical(f"Playwright is not installed. Run {configs.RED}pip install -r requirements.txt{configs.RESET} and {configs.RED}python -m playwright install chromium{configs.RESET}.")
+            exit(1)
+        logging.info("Starting browser..")
+        self._playwright = sync_playwright().start()
+        self._context = self._playwright.chromium.launch_persistent_context(
+            user_data_dir=SKOOB_BROWSER_PROFILE,
+            headless=SKOOB_BROWSER_HEADLESS,
+            locale="pt-BR",
+            timezone_id="America/Sao_Paulo",
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            args=["--disable-blink-features=AutomationControlled"]
+        )
+        self._page = self._context.pages[0] if self._context.pages else self._context.new_page()
+        self._page.goto(SKOOB_HOME_URL, wait_until="domcontentloaded", timeout=60000)
+        self._wait_cloudflare()
+        return self
+
+    # Waits until the Cloudflare interstitial is gone
+    def _wait_cloudflare(self, timeout=30000):
+        waited = 0
+        while "Just a moment" in self._page.title() and waited < timeout:
+            self._page.wait_for_timeout(1000)
+            waited += 1000
+        if waited:
+            logging.debug(f"Cloudflare challenge solved after {waited / 1000}s")
+        return waited < timeout
+
+    # Returns the book page, preferring the smaller Next.js RSC payload
+    def get_book_page(self, bookid) -> str:
+        if self._page is None:
+            self.start()
+        url = SKOOB_BOOK_URL.format(bookid=bookid)
+        response = self._context.request.get(f"{url}?_rsc=1", headers={"RSC": "1"}, timeout=60000)
+        if response.ok and "text/x-component" in response.headers.get("content-type", ""):
+            return response.text()
+        logging.debug(f"RSC payload unavailable, loading the book page of {bookid} in the browser..")
+        self._page.goto(url, wait_until="domcontentloaded", timeout=60000)
+        self._wait_cloudflare()
+        return self._page.content()
+
+    # Closes the browser if it was started
+    def close(self):
+        if self._context is not None:
+            logging.debug("Closing browser..")
+            self._context.close()
+            self._context = None
+            self._page = None
+        if self._playwright is not None:
+            self._playwright.stop()
+            self._playwright = None
+
+
+BROWSER = SkoobBrowser()
+atexit.register(BROWSER.close)
+
+
 # Requests any data of any url from skoob website
 def request_url(url, params={}) -> requests.Response:
     headers = {
@@ -112,23 +188,30 @@ def request_url(url, params={}) -> requests.Response:
         logging.error(f"Unexpected error occurred: {err}")
 
 
-# Gets book ISBN from the html
-def get_isbn(bookid) -> string:
+# Gets the book ISBN-10 and ISBN-13 from the book page
+def get_isbn(bookid) -> dict:
+    REGEX_ISBN10 = r'"isbn10":"([\dXx]+)"'
+    REGEX_ISBN13 = r'"isbn13":"([\dXx]+)"'
     REGEX_ISBN = r"ISBN-\d+:\s*([\w]+)"
-    logging.debug("Searching for ISBN number in html..")
-    url = f"https://www.skoob.com.br/pt/book/{bookid}"
-    html = request_url(url=url)
-    if not hasattr(html, "text"):
-        logging.warning(f"No response from server searching for {bookid}")
-        return None
-    search = re.search(REGEX_ISBN, html.text)
-    if search:
-        isbn = search.group(1)
-        logging.debug(f"Found ISBN-{len(isbn)}: {isbn}")
-        return isbn
-    else:
+    logging.debug("Searching for ISBN numbers..")
+    page = BROWSER.get_book_page(bookid=bookid)
+    isbn10_match = re.search(REGEX_ISBN10, page)
+    isbn13_match = re.search(REGEX_ISBN13, page)
+    if isbn10_match or isbn13_match:
+        isbn10 = isbn10_match.group(1) if isbn10_match else ""
+        isbn13 = isbn13_match.group(1) if isbn13_match else ""
+        logging.debug(f"Found ISBN-10: {isbn10} / ISBN-13: {isbn13}")
+        return {"isbn10": isbn10, "isbn13": isbn13}
+    search = re.search(REGEX_ISBN, page)
+    if not search:
         logging.warning(f"ISBN number not found for {bookid}")
-        return None
+        return {"isbn10": "", "isbn13": ""}
+    isbn = search.group(1)
+    logging.debug(f"Found ISBN-{len(isbn)}: {isbn}")
+    return {
+        "isbn10": isbn if len(isbn) == 10 else "",
+        "isbn13": isbn if len(isbn) == 13 else ""
+    }
 
 
 # Gets individual book infos
@@ -201,15 +284,10 @@ def build_skoob_json() -> json:
         # counter = 0
         complete_books = []
         for book in tqdm(clean_books, desc="Processing books", unit="book"):
-            isbn_number = get_isbn(bookid=book['edition_id'])
+            isbn_data = get_isbn(bookid=book['edition_id'])
             more_data = get_book_infos(bookid=book['edition_id'])
-            isbn_type = "ISBN"
-            if isbn_number:
-                book['ISBN'] = isbn_number if len(isbn_number) == 10 else ''
-                book['ISBN13'] = isbn_number if len(isbn_number) == 13 else ''
-            else:
-                book['ISBN'] = ""
-                book['ISBN13'] = ""
+            book['ISBN'] = isbn_data['isbn10']
+            book['ISBN13'] = isbn_data['isbn13']
             book['reading_goal_year'] = more_data['reading_goal_year']
             book['format'] = more_data['format']
             book['reading_dates'] = more_data['reading_dates']
@@ -241,7 +319,7 @@ def build_skoob_json() -> json:
 
 
 # Converts timestamp to a YYYY/MM/DD date format
-def convert_date(timestamp) -> string:
+def convert_date(timestamp) -> str:
     if timestamp:
         return timestamp[:10].replace("-", "/")
 

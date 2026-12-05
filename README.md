@@ -9,7 +9,12 @@ cd reading-tracker
 source bin/activate
 
 pip install -r requirements.txt
+python3 -m playwright install chromium
 ```
+
+The book pages are behind Cloudflare, so the scraper uses a Chromium window
+(Playwright) to read them. If the challenge blocks the headless window, run with
+`SKOOB_HEADLESS=false` to see it on screen.
 
 ## Run the scraper
 ```
