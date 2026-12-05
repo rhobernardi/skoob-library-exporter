@@ -39,6 +39,7 @@ It is not a web service, it has no database of its own, and it has no build step
 | `TOKEN_CLIENT` | **JWT** copied from the request headers of an authenticated browser session; written back to `.env` when captured from the browser | no, the browser finds it when it is missing or expired |
 | `PASSWORD` | Skoob account password, used for the password login (`/api/v1/user/signin-by-password`) | no, the browser is used instead |
 | `SKOOB_REQUEST_DELAY` | seconds slept between books, to keep Skoob from blocking the requests (default `2`) | no |
+| `SKOOB_RETRY_INCOMPLETE_DAYS` | days before an ISBN-less book is searched again (default `7`, `0` disables the wait) | no |
 | `SKOOB_BROWSER_FALLBACK` | `true` reads the book page in a browser when the API has no ISBN for that book (default `false`) | no |
 | `SKOOB_HEADLESS` | `false` shows the browser window (default `true`) | no |
 
@@ -71,7 +72,7 @@ It is not a web service, it has no database of its own, and it has no build step
 - `save_json_file()` writes with `indent=4` and `ensure_ascii=False`.
 - The output file names are built at import time and rebuilt by `refresh_output_files()` after the profile is read; a `USERID` change at runtime without that refresh would leave the names pointing at the old user.
 - A record is matched to the shelf by `edition_id`, and after the fetch the list is deduplicated by `isbn_key()` (ISBN13, else ISBN10), so a book whose edition changed on the website updates the existing record instead of adding a second one. `total_items` is written as `len(books)`, which keeps it equal to the number of records in the file.
-- `is_book_complete()` requires an ISBN and the `reading_goal_year`, `format` and `reading_dates` keys, so a book without ISBN is fetched again on every run by design.
+- `is_book_complete()` requires an ISBN and the `reading_goal_year`, `format` and `reading_dates` keys, so a book without ISBN stays incomplete. `was_recently_fetched()` then skips the fetch while `last_fetched_at` is inside `SKOOB_RETRY_INCOMPLETE_DAYS`, and `fill_book_data()` only writes that date when both requests answered — a failed request is retried on the next run.
 - `shelf_edition_id()` reads the edition from `edition_id` or from a nested `edition`; a bookshelf item without any of them is skipped with a warning and left out of the file, and records that do not match the new bookshelf are dropped, so the JSON stays a mirror of the shelf.
 - `fill_book_data()` only writes a field when the request answered: `get_isbn()` returns `None` when the ISBN API could not be read, so a known ISBN is not erased, and `get_book_infos()` returns `{}` on failure, which leaves the record incomplete for the next run instead of freezing `None` as an answer.
 - `get_isbn_from_api()` returns `None` when the API could not be read and `{}` when the API answered without ISBN. Do not merge the two: only the second means the book has no ISBN on Skoob.

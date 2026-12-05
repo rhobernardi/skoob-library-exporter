@@ -12,7 +12,7 @@ import unicodedata
 import requests
 from tqdm import tqdm
 from dotenv import load_dotenv
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 load_dotenv()
 
@@ -36,6 +36,7 @@ SKOOB_BROWSER_HEADLESS = os.getenv("SKOOB_HEADLESS", "true").lower() != "false"
 SKOOB_BROWSER_FALLBACK = os.getenv("SKOOB_BROWSER_FALLBACK", "false").lower() == "true"
 SKOOB_CHALLENGE_TIMEOUT = 300000
 SKOOB_REQUEST_DELAY = float(os.getenv("SKOOB_REQUEST_DELAY", "2"))
+SKOOB_RETRY_INCOMPLETE_DAYS = int(os.getenv("SKOOB_RETRY_INCOMPLETE_DAYS", "7"))
 SKOOB_API_RETRIES = 2
 SKOOB_RETRY_DELAYS = (15, 30, 60, 120, 300)
 SKOOB_RETRY_STATUS = (403, 429, 500, 502, 503, 504)
@@ -638,13 +639,31 @@ def isbn_key(book) -> str:
 
 
 # Tells if a book record already has every information collected per book
-# A book without ISBN stays incomplete on purpose: it is looked up again next run
+# A book without ISBN stays incomplete on purpose: the API has no ISBN for that
+# edition, so it is only looked up again after the retry window
 def is_book_complete(book) -> bool:
     if not book:
         return False
     if not (book.get("ISBN") or book.get("ISBN13")):
         return False
     return all(key in book for key in ("reading_goal_year", "format", "reading_dates"))
+
+
+# Tells if an incomplete book was already fetched inside the retry window
+# Both answers were written, so an empty ISBN is the real answer for this edition
+# and repeating the same two requests on every run only costs time
+# A new edition on the bookshelf comes as a new record, which is fetched again
+def was_recently_fetched(book) -> bool:
+    fetched_at = book.get("last_fetched_at")
+    if not fetched_at or SKOOB_RETRY_INCOMPLETE_DAYS <= 0:
+        return False
+    try:
+        fetched = datetime.fromisoformat(fetched_at)
+    except (TypeError, ValueError):
+        return False
+    if fetched.tzinfo is None:
+        fetched = fetched.replace(tzinfo=timezone.utc)
+    return datetime.now(timezone.utc) - fetched < timedelta(days=SKOOB_RETRY_INCOMPLETE_DAYS)
 
 
 # Gets the ISBN and the options of one book and writes them into the record
@@ -663,6 +682,10 @@ def fill_book_data(book) -> json:
         book['reading_goal_year'] = more_data.get('reading_goal_year')
         book['format'] = more_data.get('format')
         book['reading_dates'] = more_data.get('reading_dates')
+    # Only a run where both answers arrived is dated: a failed request must be
+    # tried again on the next run, not wait for the retry window
+    if isbn_data is not None and more_data:
+        book['last_fetched_at'] = datetime.now(timezone.utc).isoformat()
     return book
 
 
@@ -726,7 +749,7 @@ def build_skoob_json() -> json:
         if old is not None and id(old) not in matched:
             matched.add(id(old))
             book = {**old, **book}
-            if is_book_complete(old):
+            if is_book_complete(old) or was_recently_fetched(old):
                 entries.append(book)
                 continue
         entries.append(book)

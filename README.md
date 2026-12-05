@@ -44,6 +44,9 @@ Optional settings:
   `.env` is missing or expired (default: not set, the browser is used instead).
 - `SKOOB_REQUEST_DELAY` - seconds slept between books (default `2`), used to
   keep Skoob from blocking the requests.
+- `SKOOB_RETRY_INCOMPLETE_DAYS` - days before a book the API says has no ISBN
+  is searched again (default `7`; `0` searches it on every run). The date of
+  the last successful search is kept in the record as `last_fetched_at`.
 - `SKOOB_BROWSER_FALLBACK` - `true` reads the book page in a browser when the
   API has no ISBN for that book (default `false`).
 - `SKOOB_HEADLESS` - `false` shows the browser window (default `true`).
@@ -56,7 +59,10 @@ python3 skoob.py
 Generating the database again updates the existing JSON instead of starting over:
 books that already have their ISBN and reading data are kept without any request,
 only the new or incomplete ones are fetched, and books no longer in the account
-are dropped. Delete `out/skoob-data-*.json` to force a full download.
+are dropped. A book the API says has no ISBN stays incomplete, but it is not
+searched again until `SKOOB_RETRY_INCOMPLETE_DAYS` has passed since the last
+search; a new edition of that book on the shelf comes as a new record and is
+fetched right away. Delete `out/skoob-data-*.json` to force a full download.
 
 ## TODO
 - Solve all TODOs
