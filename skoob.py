@@ -28,10 +28,6 @@ SKOOB_HOME_URL = "https://www.skoob.com.br/pt/"
 SKOOB_BOOK_URL = "https://www.skoob.com.br/pt/book/{bookid}"
 SKOOB_BROWSER_PROFILE = ".skoob-browser"
 SKOOB_BROWSER_HEADLESS = os.getenv("SKOOB_HEADLESS", "true").lower() != "false"
-SKOOB_CHALLENGE_TIMEOUT = 90000
-SKOOB_CHALLENGE_TITLES = ("just a moment", "attention required")
-SKOOB_CHALLENGE_SELECTORS = "#challenge-running, #cf-challenge-running, #challenge-stage, .cf-browser-verification"
-SKOOB_RSC_RETRY_DELAYS = (2000, 4000, 8000)
 
 
 # --- FUNCTIONS ---
@@ -110,6 +106,8 @@ class SkoobBrowser:
 
     # Starts Chromium and solves the Cloudflare challenge on the home page
     def start(self):
+        if self._page is not None:
+            return self
         try:
             from playwright.sync_api import sync_playwright
         except ImportError:
@@ -127,59 +125,46 @@ class SkoobBrowser:
         )
         self._page = self._context.pages[0] if self._context.pages else self._context.new_page()
         self._page.goto(SKOOB_HOME_URL, wait_until="domcontentloaded", timeout=60000)
-        if not self._wait_cloudflare():
-            # The clearance cookie is only written once the challenge is solved
-            logging.info(f"Reloading the home page to solve the Cloudflare challenge again..")
-            self._page.reload(wait_until="domcontentloaded", timeout=60000)
-            if not self._wait_cloudflare():
-                logging.critical(f"Cloudflare is not letting the browser through. Run again with {configs.RED}SKOOB_HEADLESS=false{configs.RESET} to solve the challenge in a visible window.")
-                exit(1)
-        logging.info(f"Cloudflare is cleared, reading the book pages..")
+        self._wait_cloudflare()
+        logging.info(f"Browser is ready, reading the library..")
         return self
 
-    # Tells if the current page is still the Cloudflare challenge page
-    def _is_challenge_page(self):
-        try:
-            title = self._page.title().lower()
-        except Exception:
-            return True
-        if any(text in title for text in SKOOB_CHALLENGE_TITLES):
-            return True
-        try:
-            return self._page.locator(SKOOB_CHALLENGE_SELECTORS).count() > 0
-        except Exception:
-            return False
-
-    # Waits until the Cloudflare challenge is solved and the real page is loaded
-    def _wait_cloudflare(self, timeout=SKOOB_CHALLENGE_TIMEOUT):
+    # Waits until the Cloudflare interstitial is gone
+    def _wait_cloudflare(self, timeout=30000):
         waited = 0
-        while self._is_challenge_page() and waited < timeout:
+        while "Just a moment" in self._page.title() and waited < timeout:
             self._page.wait_for_timeout(1000)
             waited += 1000
-        if self._is_challenge_page():
-            logging.warning(f"Cloudflare challenge not solved after {timeout / 1000}s")
-            return False
         if waited:
             logging.debug(f"Cloudflare challenge solved after {waited / 1000}s")
-        return True
+        return waited < timeout
+
+    # Reads the Next.js RSC payload from inside the page: the same request made
+    # outside the browser is blocked by Cloudflare, even with a cleared session
+    def _get_rsc_payload(self, url) -> str:
+        try:
+            payload = self._page.evaluate(
+                """async (url) => {
+                    const response = await fetch(url, { headers: { RSC: "1" } });
+                    const contentType = response.headers.get("content-type") || "";
+                    if (!response.ok || !contentType.includes("text/x-component")) return "";
+                    return await response.text();
+                }""",
+                f"{url}?_rsc=1"
+            )
+        except Exception as err:
+            logging.debug(f"Could not read the RSC payload: {err}")
+            return ""
+        return payload or ""
 
     # Returns the book page, preferring the smaller Next.js RSC payload
     def get_book_page(self, bookid) -> str:
         if self._page is None:
             self.start()
         url = SKOOB_BOOK_URL.format(bookid=bookid)
-        rsc_url = f"{url}?_rsc=1"
-        headers = {"RSC": "1"}
-        for delay in (0,) + SKOOB_RSC_RETRY_DELAYS:
-            if delay:
-                logging.debug(f"Waiting {delay / 1000}s for Cloudflare before reading the book page of {bookid} again..")
-                self._page.wait_for_timeout(delay)
-                self._wait_cloudflare()
-            response = self._context.request.get(rsc_url, headers=headers, timeout=60000)
-            content_type = response.headers.get("content-type", "")
-            if response.ok and "text/x-component" in content_type:
-                return response.text()
-            logging.debug(f"RSC payload unavailable for {bookid}: status {response.status}, content-type {content_type}")
+        payload = self._get_rsc_payload(url)
+        if payload:
+            return payload
         logging.debug(f"RSC payload unavailable, loading the book page of {bookid} in the browser..")
         self._page.goto(url, wait_until="domcontentloaded", timeout=60000)
         self._wait_cloudflare()
@@ -303,6 +288,9 @@ def build_skoob_json() -> json:
     # TODO Study the possibility to update json to synchronize with website if file exists
     else:
         logging.debug(f"Building {configs.GREEN}NEW{configs.RESET} json file")
+
+        # Starts the browser first, so the Cloudflare challenge is solved before reading anything
+        BROWSER.start()
 
         # Fetch user profile and book list
         profile = get_profile()
