@@ -130,9 +130,15 @@ def valid_token_client(token) -> bool:
 def load_json_file(filename) -> json:
     if os.path.exists(filename):
         logging.info(f"Loading {configs.BLUE}{filename}{configs.RESET}..")
-        with open(filename, "r", encoding="utf-8") as f:
-            logging.info(f"File loaded successfully")
-            return json.load(f)
+        try:
+            with open(filename, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except (json.JSONDecodeError, OSError) as err:
+            logging.critical(f"Could not read {configs.BLUE}{filename}{configs.RESET}: {err}")
+            logging.critical(f"Fix or delete the file and run again, nothing was changed")
+            exit(1)
+        logging.info(f"File loaded successfully")
+        return data
     else:
         logging.warning(f"File {configs.BLUE}{filename}{configs.RESET} not found")
         return None
