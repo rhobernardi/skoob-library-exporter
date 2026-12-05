@@ -9,7 +9,7 @@ cd reading-tracker
 source bin/activate
 
 pip install -r requirements.txt
-python3 -m playwright install chromium   # needed to read the token and for SKOOB_BROWSER_FALLBACK=true
+python3 -m playwright install chromium   # only needed for SKOOB_BROWSER_FALLBACK=true
 ```
 
 ISBN-10 and ISBN-13 come from the book API, which is not behind Cloudflare.
@@ -19,17 +19,21 @@ used for them when `SKOOB_BROWSER_FALLBACK=true`. The book pages are behind
 Cloudflare, so that fallback needs a visible window: run with
 `SKOOB_HEADLESS=false` and solve the challenge by hand.
 
-`TOKEN_CLIENT` can be left empty or expired: the script opens a Chromium window,
-waits for you to log in to Skoob, takes the session JWT from the requests the page
-makes (or from its storage) and writes it to `.env`. Only the expiration date is
-logged, never the token itself. A valid token in `.env` skips the browser.
+`TOKEN_CLIENT` or `EMAIL` + `PASSWORD` is mandatory. When `TOKEN_CLIENT` is
+missing or expired the script logs in with `EMAIL` + `PASSWORD` against
+`/api/v1/user/signin-by-password` (not behind Cloudflare) and writes the returned
+token to `.env`. If that is not possible it logs a `critical` error saying which
+of the two to fill in `.env` and exits with code 1. Only the expiration date is
+logged, never the token itself.
 
-If `PASSWORD` is also set, the script logs in with `EMAIL` + `PASSWORD` against
-`/api/v1/user/signin-by-password` (not behind Cloudflare) and saves the returned
-token, so no window opens while the token is valid. The password stays in plain
-text in the gitignored `.env`: leaving it out and letting the browser capture the
-token is the safer option. Accounts without a Skoob password can only log in by
-the e-mail code, so the browser is used for them.
+The login is not done in a browser window: the Skoob pages are behind Cloudflare
+and a window driven by Playwright cannot pass the challenge. To fill
+`TOKEN_CLIENT` by hand, log in to Skoob in your own browser, open DevTools →
+Network, pick any request to `prd-api.skoob.com.br` and copy the `Authorization`
+header (the JWT). The password stays in plain text in the gitignored `.env`:
+pasting the token and leaving `PASSWORD` out is the safer option. Accounts that
+log in only by the e-mail code have no password to give, so they must paste
+`TOKEN_CLIENT`.
 
 `USERID` and `SKOOB_USERNAME` are read from the logged in profile
 (`GET /api/v1/user/me`) on every run and written to `.env`, so a wrong value
@@ -68,3 +72,4 @@ fetched right away. Delete `out/skoob-data-*.json` to force a full download.
 - Solve all TODOs
 - Improvements
 - Bugbounty and Bugfix
+- Refactor the README and the installation steps
