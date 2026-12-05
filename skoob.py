@@ -666,6 +666,20 @@ def fill_book_data(book) -> json:
     return book
 
 
+# Returns the edition id of a bookshelf item, also reading a nested edition
+# A book without any of them cannot be fetched, so the caller skips it
+def shelf_edition_id(book):
+    edition_id = book.get("edition_id")
+    if edition_id:
+        return edition_id
+    edition = book.get("edition")
+    if isinstance(edition, dict):
+        return edition.get("id")
+    if isinstance(edition, (int, str)) and edition:
+        return edition
+    return None
+
+
 # Gets all information and builds the database in JSON format
 # An existing file is updated instead of rebuilt: books already complete are kept
 # without any request and only the missing ones are fetched again
@@ -691,11 +705,23 @@ def build_skoob_json() -> json:
         for book in book_list
     ]
 
+    # An item without an edition id cannot be fetched and is left out of the file,
+    # so a record that does not match the new bookshelf is dropped instead of
+    # breaking the run
+    shelf_books = []
+    for book in clean_books:
+        edition_id = shelf_edition_id(book)
+        if not edition_id:
+            logging.warning(f"Skipping {book.get('title')} because the bookshelf item has no edition id")
+            continue
+        book["edition_id"] = edition_id
+        shelf_books.append(book)
+
     # Books already in the file keep their data, the shelf fields are refreshed
     entries = []
     matched = set()
     to_fetch = []
-    for book in clean_books:
+    for book in shelf_books:
         old = old_by_edition.get(book['edition_id'])
         if old is not None and id(old) not in matched:
             matched.add(id(old))
