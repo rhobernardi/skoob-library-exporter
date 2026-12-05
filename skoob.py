@@ -542,6 +542,8 @@ def get_isbn_from_api(bookid) -> dict:
 
 
 # Gets the book ISBN-10 and ISBN-13, from the API or from the book page
+# Returns None when the source could not be read, so the caller does not erase
+# an ISBN it already has with the empty strings of a failed request
 def get_isbn(bookid, title="") -> dict:
     REGEX_ISBN10 = r'"isbn10":"([\dXx]+)"'
     REGEX_ISBN13 = r'"isbn13":"([\dXx]+)"'
@@ -549,8 +551,8 @@ def get_isbn(bookid, title="") -> dict:
     logging.debug("Searching for ISBN numbers..")
     isbn_data = get_isbn_from_api(bookid=bookid)
     if isbn_data is None:
-        logging.error(f"The book API could not be read for {bookid}, leaving its ISBN empty")
-        return {"isbn10": "", "isbn13": ""}
+        logging.error(f"The book API could not be read for {bookid}, keeping the ISBN as it is")
+        return None
     if isbn_data:
         return isbn_data
     # Some editions have no ISBN registered on Skoob, so the book page is only
@@ -646,14 +648,21 @@ def is_book_complete(book) -> bool:
 
 
 # Gets the ISBN and the options of one book and writes them into the record
+# A failed request leaves the record untouched, so it stays incomplete and is
+# tried again next run instead of freezing empty values as if they were answers
 def fill_book_data(book) -> json:
     isbn_data = get_isbn(bookid=book['edition_id'], title=book.get('title', ''))
+    if isbn_data is None:
+        book.setdefault('ISBN', "")
+        book.setdefault('ISBN13', "")
+    else:
+        book['ISBN'] = isbn_data['isbn10']
+        book['ISBN13'] = isbn_data['isbn13']
     more_data = get_book_infos(bookid=book['edition_id'])
-    book['ISBN'] = isbn_data['isbn10']
-    book['ISBN13'] = isbn_data['isbn13']
-    book['reading_goal_year'] = more_data.get('reading_goal_year')
-    book['format'] = more_data.get('format')
-    book['reading_dates'] = more_data.get('reading_dates')
+    if more_data:
+        book['reading_goal_year'] = more_data.get('reading_goal_year')
+        book['format'] = more_data.get('format')
+        book['reading_dates'] = more_data.get('reading_dates')
     return book
 
 
