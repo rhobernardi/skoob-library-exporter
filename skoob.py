@@ -561,6 +561,29 @@ def isbn_key(book) -> str:
     return (book.get("ISBN13") or book.get("ISBN") or "").strip()
 
 
+# Renders one value for the change report, keeping empty values readable
+def format_change_value(value) -> str:
+    if value is None or value == "":
+        return "(empty)"
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, ensure_ascii=False)
+    return str(value)
+
+
+# Lists what changed in one record between the old file and the new data
+# The fetch timestamp is left out: it changes on every refetch and hides the rest
+def describe_book_changes(old, book) -> list:
+    if old is None:
+        return []
+    changes = []
+    for key in sorted(set(old) | set(book)):
+        if key == "last_fetched_at":
+            continue
+        if old.get(key) != book.get(key):
+            changes.append(f"{key}: {format_change_value(old.get(key))} -> {format_change_value(book.get(key))}")
+    return changes
+
+
 # Tells if a book record already has every information collected per book
 # A book without ISBN stays incomplete on purpose: the API has no ISBN for that
 # edition, so it is only looked up again after the retry window
@@ -624,6 +647,23 @@ def shelf_edition_id(book):
     if isinstance(edition, (int, str)) and edition:
         return edition
     return None
+
+
+# Tells the user what changed in the file, so a shelf edit is never silent
+def report_database_changes(added, updated, removed):
+    total = len(added) + len(updated) + len(removed)
+    if total == 0:
+        logging.info("No changes in the database")
+        print("No changes: the database already matches the shelf.")
+        return
+    logging.info(f"Database changes: {len(added)} added, {len(updated)} updated, {len(removed)} removed")
+    print(f"Database changes ({total}):")
+    for title, edition_id in added:
+        print(f" - {title} (Skoob id: {edition_id}) added")
+    for title, edition_id, changes in updated:
+        print(f" - {title} (Skoob id: {edition_id}) updated: {'; '.join(changes)}")
+    for title, edition_id in removed:
+        print(f" - {title} (Skoob id: {edition_id}) removed")
 
 
 # Gets all information and builds the database in JSON format
@@ -705,6 +745,23 @@ def build_skoob_json() -> json:
             seen_isbns[isbn] = book
         books.append(book)
 
+    # Every difference against the file loaded at the start is reported before save
+    added = []
+    updated = []
+    removed = []
+    for book in books:
+        old = old_by_edition.get(book.get("edition_id"))
+        if old is None:
+            added.append((book.get("title"), book.get("edition_id")))
+            continue
+        changes = describe_book_changes(old, book)
+        if changes:
+            updated.append((book.get("title"), book.get("edition_id"), changes))
+    new_editions = {book.get("edition_id") for book in books}
+    for edition_id, old in old_by_edition.items():
+        if edition_id not in new_editions:
+            removed.append((old.get("title"), edition_id))
+
     if len(books) != profile["total_items"]:
         logging.warning(f"The account has {profile['total_items']} books, the database has {len(books)}")
 
@@ -720,6 +777,7 @@ def build_skoob_json() -> json:
     }
 
     logging.info(f"Data is ready")
+    report_database_changes(added, updated, removed)
     is_json_complete(data)
     save_json_file(SKOOB_JSON_DATA_FILE, data=data)
     return data

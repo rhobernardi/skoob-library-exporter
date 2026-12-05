@@ -66,6 +66,7 @@ It is not a web service, it has no database of its own, and it has no build step
 - `build_skoob_json()` **updates** an existing JSON instead of rebuilding it: it always reads the bookshelf (one request), keeps the per-book data of records that `is_book_complete()` accepts, and calls `fill_book_data()` only for the missing ones. Delete the file to force a fresh scrape.
 - `build_goodreads_csv()` **always overwrites** the CSV and depends on the already-built JSON.
 - `is_json_complete()` only warns (log + print) about books without ISBN/ISBN13; it returns `False` but raises nothing.
+- `build_skoob_json()` ends by comparing the final list with the file loaded at the start and printing every change: `added`, `updated` (field by field, `old -> new`) and `removed`, through `report_database_changes()`. `describe_book_changes()` ignores `last_fetched_at` (it changes on every refetch); with no difference the run says the database already matches the shelf. A shelf edit such as `status` moving to `reading` must therefore always show up there.
 - `build_skoob_json()` mutates each book dict (`book['ISBN']`, `book['status']`, etc.) — the saved JSON is that same mutated object.
 - The CSV fills only a subset of the Goodreads header columns; the rest stay empty. Status mapping: `want_to_read→to-read`, `reading→currently-reading`, `read→read`.
 - `convert_date()` takes an ISO timestamp and returns `YYYY/MM/DD`, returning `None` when empty.
