@@ -28,6 +28,7 @@ SKOOB_HOME_URL = "https://www.skoob.com.br/pt/"
 SKOOB_BOOK_URL = "https://www.skoob.com.br/pt/book/{bookid}"
 SKOOB_BROWSER_PROFILE = ".skoob-browser"
 SKOOB_BROWSER_HEADLESS = os.getenv("SKOOB_HEADLESS", "true").lower() != "false"
+SKOOB_CHALLENGE_TIMEOUT = 300000
 
 
 # --- FUNCTIONS ---
@@ -125,19 +126,40 @@ class SkoobBrowser:
         )
         self._page = self._context.pages[0] if self._context.pages else self._context.new_page()
         self._page.goto(SKOOB_HOME_URL, wait_until="domcontentloaded", timeout=60000)
-        self._wait_cloudflare()
+        if not self._wait_cloudflare():
+            logging.critical(f"Cloudflare is still asking for a human check. Run again with {configs.RED}SKOOB_HEADLESS=false{configs.RESET} and solve it in the browser window.")
+            exit(1)
         logging.info(f"Browser is ready, reading the library..")
         return self
 
-    # Waits until the Cloudflare interstitial is gone
-    def _wait_cloudflare(self, timeout=30000):
+    # Tells if the loaded page is the real Skoob app, not a Cloudflare challenge
+    def _is_skoob_page(self):
+        try:
+            return self._page.evaluate(
+                """() => {
+                    const onSkoob = location.hostname.endsWith("skoob.com.br");
+                    const notChallenge = !/just a moment|um momento|attention required|verificando/i.test(document.title);
+                    const hasApp = document.querySelectorAll('script[src*="_next/"]').length > 0;
+                    return onSkoob && notChallenge && hasApp;
+                }"""
+            )
+        except Exception:
+            return False
+
+    # Waits until the human solves the Cloudflare challenge in the visible window
+    def _wait_cloudflare(self, timeout=SKOOB_CHALLENGE_TIMEOUT):
         waited = 0
-        while "Just a moment" in self._page.title() and waited < timeout:
+        if not self._is_skoob_page():
+            logging.info(f"Cloudflare challenge found, solve it in the browser window (waiting up to {timeout // 1000}s)..")
+        while not self._is_skoob_page() and waited < timeout:
             self._page.wait_for_timeout(1000)
             waited += 1000
+        if not self._is_skoob_page():
+            logging.warning(f"Skoob page not loaded after {timeout // 1000}s")
+            return False
         if waited:
-            logging.debug(f"Cloudflare challenge solved after {waited / 1000}s")
-        return waited < timeout
+            logging.info(f"Skoob page loaded after {waited / 1000}s")
+        return True
 
     # Reads the Next.js RSC payload from inside the page: the same request made
     # outside the browser is blocked by Cloudflare, even with a cleared session
