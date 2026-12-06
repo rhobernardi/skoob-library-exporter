@@ -1,15 +1,48 @@
 # Reading tracker
 A Python script to create Skoob JSON backup and a csv file to import in Goodreads app.
 
-## Create environment to run
+## Install
+
+### Windows
+No Git is needed on Windows: choose **Code → Download ZIP** on GitHub, extract
+the folder somewhere you can keep (the exporter writes its files there) and run
+the script from inside it:
+```
+powershell -ExecutionPolicy Bypass -File install-windows.ps1
+```
+Right-clicking the file and choosing **Run with PowerShell** does the same. The
+script starts by checking for Python 3.9+ and installs it with winget when it is
+missing, then creates the `skoob_export` virtual environment in the folder,
+copies `env-template` to `.env`, installs `requirements.txt`, opens the `.env`
+for you and starts the exporter. Running it again from a new ZIP reuses the
+existing virtual environment and never overwrites an existing `.env`.
+
+### Linux
+Git and Python 3.9+ are required. The script clones the project into
+`$HOME/reading-tracker` (or pulls the clone that is already there), installs
+the dependencies and starts the exporter:
+```
+bash install-linux.sh                            # $HOME/reading-tracker
+bash install-linux.sh ~/tools/reading-tracker    # another folder
+```
+It does not run `sudo`: when Python 3.9+, `python3-venv` or Git is missing it
+prints the command to run and stops. An existing `.env` is never overwritten.
+
+Manual installation:
 ```
 git clone https://github.com/rhobernardi/reading-tracker.git
-python3 -m venv reading-tracker
 cd reading-tracker
-source bin/activate
-
+python3 -m venv skoob_export
+source skoob_export/bin/activate      # Windows: skoob_export\Scripts\Activate.ps1
 pip install -r requirements.txt
-python3 -m playwright install chromium   # only needed for SKOOB_BROWSER_FALLBACK=true
+cp env-template .env                  # Windows: copy env-template .env
+python3 skoob.py
+```
+
+The scripts do not download the browser. It is only needed for
+`SKOOB_BROWSER_FALLBACK=true`:
+```
+python3 -m playwright install chromium
 ```
 
 ISBN-10 and ISBN-13 come from the book API, which is not behind Cloudflare.

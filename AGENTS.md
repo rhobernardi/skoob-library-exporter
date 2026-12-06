@@ -28,6 +28,8 @@ It is not a web service, it has no database of its own, and it has no build step
 | `configs.py` | Only `logging` configuration and ANSI color codes (`RESET`, `RED`, `GREEN`, `YELLOW`, `BLUE`, `GRAY`). |
 | `requirements.txt` | Pinned dependencies. |
 | `env-template` | Model for the environment variables, copied to `.env`. |
+| `install-windows.ps1` | Windows installer for the ZIP download flow: runs from `$PSScriptRoot`, unblocks itself from the browser mark, installs Python 3.9+ with winget (or opens the python.org page) when it is missing, creates the `skoob_export` venv, copies `env-template` to `.env`, installs `requirements.txt`, opens `.env` and runs `skoob.py`. |
+| `install-linux.sh` | Linux installer (`bash install-linux.sh [folder]`, default `$HOME/reading-tracker`): checks Python 3.9+ and Git, clones or pulls the project, creates the `skoob_export` venv, copies `env-template` to `.env`, installs `requirements.txt`, opens `.env` and runs `skoob.py`. It does not run `sudo`, it only prints the `apt`/`dnf`/`pacman`/`zypper` command when Python, `python3-venv` or Git is missing. Neither script downloads the Playwright browser. |
 | `.gitignore` | Standard Python template; ignores `.env`. Note: `out/` is **not** listed. |
 
 ### Environment variables (`.env`, loaded with `python-dotenv`)
