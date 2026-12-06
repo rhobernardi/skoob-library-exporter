@@ -1,6 +1,8 @@
 import os
 import re
 import csv
+import sys
+import shutil
 import jwt
 import json
 import time
@@ -13,6 +15,31 @@ import requests
 from tqdm import tqdm
 from dotenv import load_dotenv
 from datetime import datetime, timedelta, timezone
+
+# Keeps the console window open when the packaged executable is started by a double click
+def wait_before_closing():
+    try:
+        input("\nPress Enter to close...")
+    except (EOFError, KeyboardInterrupt, ValueError):
+        pass
+
+
+# A packaged build changes to its own folder first, so .env and out/ sit next to skoob.exe
+# The first run writes .env from the bundled env-template and stops for the credentials
+if getattr(sys, "frozen", False):
+    os.chdir(os.path.dirname(os.path.abspath(sys.executable)))
+    if not os.path.exists(".env"):
+        template = os.path.join(getattr(sys, "_MEIPASS", os.getcwd()), "env-template")
+        try:
+            shutil.copyfile(template, ".env")
+        except OSError as err:
+            print(f"Could not create .env next to the executable: {err}")
+            wait_before_closing()
+            exit(1)
+        print("A new .env was created next to the executable.")
+        print("Set EMAIL and PASSWORD (or TOKEN_CLIENT) in it and run again.")
+        wait_before_closing()
+        exit(0)
 
 load_dotenv()
 
@@ -912,8 +939,13 @@ def export_library_and_csv():
 
 # --- MAIN FUNCTION ---
 if __name__ == "__main__":
-    check_config_status()
-    main_menu()
+    try:
+        check_config_status()
+        main_menu()
+    finally:
+        # A packaged build keeps the console open, so a double click shows the last message
+        if getattr(sys, "frozen", False):
+            wait_before_closing()
 
 
 # TODO

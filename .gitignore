@@ -144,6 +144,7 @@ ENV/
 env.bak/
 venv.bak/
 skoob_export/
+installer/payload/
 
 # Spyder project settings
 .spyderproject
