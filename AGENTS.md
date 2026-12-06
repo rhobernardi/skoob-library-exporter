@@ -29,8 +29,8 @@ It is not a web service, it has no database of its own, and it has no build step
 | `requirements.txt` | Pinned dependencies. |
 | `env-template` | Model for the environment variables, copied to `.env`. |
 | `install-windows.ps1` | Windows installer for the ZIP download flow: runs from `$PSScriptRoot`, unblocks itself from the browser mark, installs Python 3.9+ with winget (or opens the python.org page) when it is missing, creates the `skoob_export` venv, copies `env-template` to `.env`, installs `requirements.txt`, opens `.env` and runs `skoob.py`. |
-| `install-linux.sh` | Linux installer (`bash install-linux.sh [folder]`, default `$HOME/reading-tracker`): checks Python 3.9+ and Git, clones or pulls the project, creates the `skoob_export` venv, copies `env-template` to `.env`, installs `requirements.txt`, opens `.env` and runs `skoob.py`. It does not run `sudo`, it only prints the `apt`/`dnf`/`pacman`/`zypper` command when Python, `python3-venv` or Git is missing. Neither script downloads the Playwright browser. |
-| `build-exe.ps1` | Builds `dist\skoob-library-exporter.exe` with PyInstaller: creates `build\venv`, installs `requirements.txt` plus PyInstaller there, and packs `env-template` with `--add-data`, excluding `playwright`, `greenlet` and `pyee`. PyInstaller does not cross-compile, so the executable is built on Windows only. |
+| `install-linux.sh` | Linux installer (`bash install-linux.sh [folder]`, default `$HOME/reading-tracker`): checks Python 3.9+ and Git, clones or pulls the project, creates the `skoob_export` venv, copies `env-template` to `.env`, installs `requirements.txt`, opens `.env` and runs `skoob.py`. It does not run `sudo`, it only prints the `apt`/`dnf`/`pacman`/`zypper` command when Python, `python3-venv` or Git is missing. |
+| `build-exe.ps1` | Builds `dist\skoob-library-exporter.exe` with PyInstaller: creates `build\venv`, installs `requirements.txt` plus PyInstaller there, and packs `env-template` with `--add-data`, excluding the unused optional packages (`playwright`, `greenlet`, `pyee`). PyInstaller does not cross-compile, so the executable is built on Windows only. |
 | `build-msi.ps1` | Wraps `dist\skoob-library-exporter.exe` in `dist\SkoobLibraryExporter-<version>-x64.msi` with `wix build`, building the executable first when it is missing. WiX refuses to run outside Windows, so this also builds on Windows only. |
 | `installer/Product.wxs` | WiX v5 source of the per-user MSI: `%LOCALAPPDATA%\Programs\SkoobLibraryExporter`, the `payload\**` files (just `skoob-library-exporter.exe`) and Start Menu plus Desktop shortcuts to it. No custom actions: the package installs files only. |
 | `.gitignore` | Standard Python template; ignores `.env`, `dist/` and `installer/payload/`. Note: `out/` is **not** listed. |
@@ -45,10 +45,8 @@ It is not a web service, it has no database of its own, and it has no build step
 | `PASSWORD` | Skoob account password, used for the password login (`/api/v1/user/signin-by-password`) | no, but it is the only automatic way to get a token |
 | `SKOOB_REQUEST_DELAY` | seconds slept between books, to keep Skoob from blocking the requests (default `2`) | no |
 | `SKOOB_RETRY_INCOMPLETE_DAYS` | days before an ISBN-less book is searched again (default `7`, `0` disables the wait) | no |
-| `SKOOB_BROWSER_FALLBACK` | `true` reads the book page in a browser when the API has no ISBN for that book (default `false`) | no |
-| `SKOOB_HEADLESS` | `false` shows the browser window (default `true`) | no |
 
-`check_config_status()` runs first: it creates `out/` if missing, and when `TOKEN_CLIENT` is missing or expired it tries `login_with_password()` (only when `EMAIL` and `PASSWORD` are set: one `POST /api/v1/user/signin-by-password`, no retry, 404 means unknown e-mail, 401 means wrong password). If that does not return a token, `login_required()` logs `critical` lines saying that `EMAIL` + `PASSWORD` or `TOKEN_CLIENT` are mandatory — and how to copy the JWT from DevTools — then exits with code 1. **There is no browser login**: Cloudflare blocks the challenge in a Playwright window, so `SkoobBrowser` is only used by `SKOOB_BROWSER_FALLBACK`. The token returned by the password login is written to `.env` by `save_token_client()`, which rewrites only that line, and kept in memory. `valid_token_client()` only decodes the JWT with `verify_signature=False` and checks the `exp` claim through `token_expiration()`; a token valid on paper may still be rejected by the server — the code comment says so explicitly. Only the expiration date is logged, never the token. Every run then calls `get_profile_from_api()`, which reads `GET /api/v1/user/me` with the token and takes `USERID` from `id`, `user_id`, `userId` or `_id` and `SKOOB_USERNAME` from `username`, `nickname`, `user_name` or `slug` (also nested under `user` or `data`). The API value wins over the one in `.env` — a mismatch logs a warning — and both are saved back with `save_env_value()`. `refresh_output_files()` then rebuilds the output file names, which are computed at import time from `USERID`: `skoob-data-{USERID}-{username}.json`, with the username through `safe_filename_part()` (lowercase, accents removed, anything outside `[a-z0-9._-]` turned into `-`) and left out when the API does not return it.
+`check_config_status()` runs first: it creates `out/` if missing, and when `TOKEN_CLIENT` is missing or expired it tries `login_with_password()` (only when `EMAIL` and `PASSWORD` are set: one `POST /api/v1/user/signin-by-password`, no retry, 404 means unknown e-mail, 401 means wrong password). If that does not return a token, `login_required()` logs `critical` lines saying that `EMAIL` + `PASSWORD` or `TOKEN_CLIENT` are mandatory — and how to copy the JWT from DevTools — then exits with code 1. **There is no login through the website**: the password endpoint above is the only automatic way to get a token. The token returned by the password login is written to `.env` by `save_token_client()`, which rewrites only that line, and kept in memory. `valid_token_client()` only decodes the JWT with `verify_signature=False` and checks the `exp` claim through `token_expiration()`; a token valid on paper may still be rejected by the server — the code comment says so explicitly. Only the expiration date is logged, never the token. Every run then calls `get_profile_from_api()`, which reads `GET /api/v1/user/me` with the token and takes `USERID` from `id`, `user_id`, `userId` or `_id` and `SKOOB_USERNAME` from `username`, `nickname`, `user_name` or `slug` (also nested under `user` or `data`). The API value wins over the one in `.env` — a mismatch logs a warning — and both are saved back with `save_env_value()`. `refresh_output_files()` then rebuilds the output file names, which are computed at import time from `USERID`: `skoob-data-{USERID}-{username}.json`, with the username through `safe_filename_part()` (lowercase, accents removed, anything outside `[a-z0-9._-]` turned into `-`) and left out when the API does not return it.
 
 ### Execution flow
 `python3 skoob.py` → `check_config_status()` → `main_menu()` (loop with `clear_screen()` and `input()`):
@@ -62,8 +60,8 @@ It is not a web service, it has no database of its own, and it has no build step
 - Full bookshelf: `GET https://prd-api.skoob.com.br/api/v1/bookshelf` with `limit=15000` (single page), `bookshelf_type=book`, `user_id=USERID`, `filter=all`, `search_type=title`.
 - Book options: `GET https://prd-api.skoob.com.br/api/v1/book/{edition_id}/options` (returns `reading_goal_year`, `format`, `reading_dates`).
 - Logged in user: `GET https://prd-api.skoob.com.br/api/v1/user/me` with the token in `Authorization` returns the profile, including the user code used as `USERID`.
-- Login: `POST https://prd-api.skoob.com.br/api/v1/user/signin-by-password` with `{"email", "password"}` and headers `platform-origin-login: web` plus `Content-Type: application/json` returns `{"token"}` (JWT, ~30 days, the same value the web app stores in the `tokenClient` cookie). It is not behind Cloudflare and has no captcha; 401 is a wrong password, 404 is an unknown e-mail. The web app's passwordless path is `POST /api/v2/user/request-token` with `{"email"}`, which only sends a code by e-mail and therefore needs the browser.
-- ISBN: `GET https://prd-api.skoob.com.br/api/v1/book/{edition_id}` returns `isbn10` and `isbn13` and is **not** behind Cloudflare. The book page (`https://www.skoob.com.br/pt/book/{edition_id}`, regex `ISBN-\d+:\s*([\w]+)`) is only read through Playwright when `SKOOB_BROWSER_FALLBACK=true`, because it is behind Cloudflare and the headless window cannot solve the challenge.
+- Login: `POST https://prd-api.skoob.com.br/api/v1/user/signin-by-password` with `{"email", "password"}` and headers `platform-origin-login: web` plus `Content-Type: application/json` returns `{"token"}` (JWT, ~30 days, the same value the web app stores in the `tokenClient` cookie). It is not behind Cloudflare and has no captcha; 401 is a wrong password, 404 is an unknown e-mail. The web app's passwordless path is `POST /api/v2/user/request-token` with `{"email"}`, which only sends a code by e-mail and therefore cannot be automated.
+- ISBN: `GET https://prd-api.skoob.com.br/api/v1/book/{edition_id}` returns `isbn10` and `isbn13` and is **not** behind Cloudflare. The book page (`https://www.skoob.com.br/pt/book/{edition_id}`, regex `ISBN-\d+:\s*([\w]+)`) is behind Cloudflare and is **not** read by the program: the ISBN comes from the API above only.
 - `request_url()` centralizes headers (Chrome `User-Agent`, `Authorization: TOKEN_CLIENT`, Skoob `Origin`/`Referer`, `Accept-Language: pt-BR`) and handles `Timeout`/`HTTPError` through `logging`. 200s timeout. `retries=N` retries `403/429/5xx` and timeouts after the `SKOOB_RETRY_DELAYS` backoff (15/30/60/120/300s).
 - The book loop uses `tqdm` and sleeps `SKOOB_REQUEST_DELAY` (plus jitter) after each book. A commented debug counter stops after 5 books.
 
@@ -95,10 +93,15 @@ It is not a web service, it has no database of its own, and it has no build step
 - Occasional type hints (`-> bool`, `-> json`), double quotes, 4-space indentation.
 
 ### Known issues / backlog
-- `README.md` and the end of `skoob.py` carry the same TODO list: solve all TODOs, improvements, bugfixes, and refactor the README and the installation steps (`python3 -m venv reading-tracker` inside the cloned folder, the Playwright install, the `.env` copy).
+- The TODO list lives at the end of `skoob.py` only: solve all TODOs, improvements, bugfixes, and refactor the README and the installation steps (`python3 -m venv reading-tracker` inside the cloned folder, the `.env` copy). `README.md` no longer carries a roadmap/TODO section.
 - TODO in code: refactor the README and the installation steps, check JWT validity before start (partially done), sync an existing JSON with the site, `started_at` is not being written to the CSV.
 - There is no linter or CI: anything touching the real endpoints has to be validated with `python3 skoob.py` and a valid `.env`.
 - The user's e-mail is written into the output JSON — be careful when sharing that file.
+
+### Browser code is kept for a future frontend only
+- **The program does not run a browser.** Authentication goes through the password endpoint and every piece of Skoob data comes from the API; nothing in the project opens a browser to talk to Skoob, and no document may claim otherwise.
+- The `SKOOB_BROWSER_FALLBACK` / `SKOOB_HEADLESS` flags and the Playwright code that still exist in `skoob.py` are leftovers kept **only for planning a future frontend**. They are disabled, unused for authentication and unused for any Skoob interaction: do not build features on top of them and do not document them to users.
+- That frontend is still an open idea to be evaluated: either ship an extra bundled browser, or serve the app on localhost and open the web version in the browser the user already has. No decision has been made.
 
 ---
 
@@ -127,6 +130,22 @@ Cycle summary: **announce → confirm → apply → review → confirm again →
 - Files generated in `out/` contain the user's e-mail and personal reading data: do not commit them and do not paste them into conversations.
 
 ### 2.4 Language
-- **All code and documentation in this repository must be written in English**: identifiers, comments, docstrings, log messages, CLI/menu text, commit messages, `README.md` and this file.
-- Portuguese is only acceptable in conversation with the project owner, never in the repository.
-- Existing Portuguese content should be translated when it is touched, unless a task explicitly says otherwise.
+- **All code must be written in English**: identifiers, comments, docstrings, log messages, CLI/menu text and commit messages.
+- Documentation is bilingual: `README.md` and `docs/installation-*.pt-BR.md` are written in Brazilian Portuguese, and `docs/README.en-US.md` plus `docs/installation-*.en-US.md` are their English versions. See rule 2.5.
+- Portuguese is only acceptable in conversation with the project owner or in the `pt-BR` documentation files listed above, never anywhere else in the repository.
+- Existing Portuguese content outside those `pt-BR` files should be translated when it is touched, unless a task explicitly says otherwise.
+
+### 2.5 Keep the English version in sync with the Portuguese one
+Every document exists in two versions:
+
+| Portuguese | English |
+|---|---|
+| `README.md` | `docs/README.en-US.md` |
+| `docs/installation-windows.pt-BR.md` | `docs/installation-windows.en-US.md` |
+| `docs/installation-linux.pt-BR.md` | `docs/installation-linux.en-US.md` |
+
+- **Every time `README.md` or any `*.pt-BR.md` document is changed, update its English counterpart in the same change.** A Portuguese edit without the matching English edit is an unfinished change, never a complete one.
+- The two versions must describe the same thing: same sections in the same order, same tables, same commands, same file names, same links and the same amount of detail, differing only in the language. Adapt idioms instead of translating word by word.
+- Sections and features added to one version must be added to the other, and sections removed from one must be removed from the other. `README.md` intentionally has no roadmap/TODO section, so neither does the English version.
+- After editing, check both files: they must have the same headings in the same order, and every relative link must point to a file that exists in both of them.
+- If the English update really cannot be done (unknown term, missing information), say so explicitly in the reply and leave a note so the divergence is not forgotten.
