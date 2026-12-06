@@ -847,14 +847,15 @@ def main_menu():
     while True:
         clear_screen()
         print("=" * 40)
-        print("       SKOOB DATABASE EXPORTER     ")
+        print("       SKOOB LIBRARY EXPORTER     ")
         print("=" * 40)
         print()
         print(f" User: {configs.BLUE}{EMAIL}{configs.RESET}")
         print()
-        print(" [1] Check existent Skoob database")
-        print(" [2] Generate new Skoob local database")
-        print(" [3] Generate new Goodreads CSV file")
+        print(" [1] Check local Skoob database")
+        print(" [2] Export Skoob library")
+        print(" [3] Generate Goodreads CSV file to import")
+        print(" [4] Export Skoob library and generate Goodreads CSV")
         print(" [0] Exit")
         print("=" * 40)
 
@@ -866,6 +867,8 @@ def main_menu():
                 generate_skoob_json()
             elif option == 3:
                 generate_csv_goodreads()
+            elif option == 4:
+                export_library_and_csv()
             elif option == 0:
                 print("\nExiting... See you!\n")
                 break
@@ -883,17 +886,27 @@ def check_database():
 
 def generate_skoob_json():
     clear_screen()
-    print("--- GENERATING NEW DATABASE ---")
+    print("--- EXPORTING SKOOB LIBRARY ---")
     print("")
-    logging.info(f"Starting Skoob webscrap for user {configs.BLUE}{EMAIL}{configs.RESET}")
+    logging.info(f"Starting Skoob library export for user {configs.BLUE}{EMAIL}{configs.RESET}")
     build_skoob_json()
     input("\nPress Enter to go to menu...")
 
 def generate_csv_goodreads():
     clear_screen()
-    print("--- GENERATING CSV FILE FOR GOODREADS ---")
+    print("--- GENERATING CSV FILE TO IMPORT ---")
     print("")
     logging.info("Exporting struct data to Goodreads format...")
+    build_goodreads_csv()
+    input("\nPress Enter to go to menu...")
+
+def export_library_and_csv():
+    clear_screen()
+    print("--- EXPORTING SKOOB LIBRARY AND GENERATING CSV FILE ---")
+    print("")
+    logging.info(f"Starting Skoob library export for user {configs.BLUE}{EMAIL}{configs.RESET}")
+    logging.info("Exporting struct data to Goodreads format...")
+    # build_goodreads_csv() builds the JSON first, so the shelf is exported only once
     build_goodreads_csv()
     input("\nPress Enter to go to menu...")
 
