@@ -96,3 +96,7 @@ Only `EMAIL` and (`PASSWORD` or `TOKEN_CLIENT`) have to be filled in by hand.
 - I have not tested authentication with Skeelo, only with a Skoob e-mail and password. But any authentication method can retrieve the `TOKEN_CLIENT` and authenticate normally.
 
 ---
+
+## Author
+
+Made by **Rodrigo Bernardi** ([@rhobernardi](https://github.com/rhobernardi)).
