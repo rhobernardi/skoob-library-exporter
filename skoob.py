@@ -24,7 +24,7 @@ def wait_before_closing():
         pass
 
 
-# A packaged build changes to its own folder first, so .env and out/ sit next to skoob.exe
+# A packaged build changes to its own folder first, so .env and out/ sit next to skoob-library-exporter.exe
 # The first run writes .env from the bundled env-template and stops for the credentials
 if getattr(sys, "frozen", False):
     os.chdir(os.path.dirname(os.path.abspath(sys.executable)))

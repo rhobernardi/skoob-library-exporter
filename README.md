@@ -5,29 +5,30 @@ A Python script to create Skoob JSON backup and a csv file to import in Goodread
 
 ### Windows: single executable
 `build-exe.ps1` packs Python, the dependencies and `env-template` into
-`dist\skoob.exe`, a single file that runs on a computer with nothing else
-installed:
+`dist\skoob-library-exporter.exe`, a single file that runs on a computer with
+nothing else installed:
 ```
 powershell -ExecutionPolicy Bypass -File build-exe.ps1
 ```
 The build machine needs Python 3.9+; the script creates `build\venv`, installs
-`requirements.txt` and PyInstaller there and leaves `dist\skoob.exe`. The first
-run creates `.env` next to the executable and stops, so you fill it and run
-again, and the console waits for Enter at the end so the last message stays
-readable. Updating means replacing the file. The Playwright browser is not packed,
-so `SKOOB_BROWSER_FALLBACK=true` needs the ZIP or the Git route below.
+`requirements.txt` and PyInstaller there and leaves
+`dist\skoob-library-exporter.exe`. The first run creates `.env` next to the
+executable and stops, so you fill it and run again, and the console waits for
+Enter at the end so the last message stays readable. Updating means replacing
+the file. The Playwright browser is not packed, so
+`SKOOB_BROWSER_FALLBACK=true` needs the ZIP or the Git route below.
 
 ### Windows: MSI installer
-`build-msi.ps1` wraps `dist\skoob.exe` in a per-user MSI, building the
-executable first when it is missing. It needs the WiX toolset:
+`build-msi.ps1` wraps `dist\skoob-library-exporter.exe` in a per-user MSI,
+building the executable first when it is missing. It needs the WiX toolset:
 ```
 dotnet tool install --global wix --version 5.*
 powershell -ExecutionPolicy Bypass -File build-msi.ps1
 ```
-It writes `dist\SkoobExporter-<version>-x64.msi` (`-Version 1.2.3` changes the
-version, default `1.0.0`). Installing it needs no administrator: the executable
-goes to `%LOCALAPPDATA%\Programs\SkoobExporter`, and the Start Menu and the
-Desktop get a "Skoob Library Exporter" shortcut.
+It writes `dist\SkoobLibraryExporter-<version>-x64.msi` (`-Version 1.2.3`
+changes the version, default `1.0.0`). Installing it needs no administrator: the
+executable goes to `%LOCALAPPDATA%\Programs\SkoobLibraryExporter`, and the Start
+Menu and the Desktop get a "Skoob Library Exporter" shortcut.
 
 ### Windows: from the ZIP
 No Git is needed on Windows: choose **Code → Download ZIP** on GitHub, extract

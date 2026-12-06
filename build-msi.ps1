@@ -1,4 +1,4 @@
-# Builds dist\SkoobExporter-<version>-x64.msi around dist\skoob.exe
+# Builds dist\SkoobLibraryExporter-<version>-x64.msi around dist\skoob-library-exporter.exe
 # Usage: powershell -ExecutionPolicy Bypass -File build-msi.ps1 [-Version 1.0.0]
 param(
     [string]$Version = "1.0.0"
@@ -9,7 +9,7 @@ $Root = $PSScriptRoot
 $InstallerDir = Join-Path $Root "installer"
 $Payload = Join-Path $InstallerDir "payload"
 $DistDir = Join-Path $Root "dist"
-$ExePath = Join-Path $DistDir "skoob.exe"
+$ExePath = Join-Path $DistDir "skoob-library-exporter.exe"
 
 # Prints the current step so a long build is never silent
 function Write-Step([string]$Message) {
@@ -26,7 +26,7 @@ function Fail([string]$Message) {
 
 Write-Step "Checking the executable"
 if (-not (Test-Path $ExePath)) {
-    Write-Host "    dist\skoob.exe is missing, building it first"
+    Write-Host "    dist\skoob-library-exporter.exe is missing, building it first"
     & (Join-Path $Root "build-exe.ps1")
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $ExePath)) {
         Fail "build-exe.ps1 did not create $ExePath."
@@ -54,7 +54,7 @@ Copy-Item $ExePath $Payload
 
 Write-Step "Building the MSI with WiX"
 New-Item -ItemType Directory -Path $DistDir -Force | Out-Null
-$MsiPath = Join-Path $DistDir "SkoobExporter-$Version-x64.msi"
+$MsiPath = Join-Path $DistDir "SkoobLibraryExporter-$Version-x64.msi"
 & wix build (Join-Path $InstallerDir "Product.wxs") -arch x64 -d "ProductVersion=$Version" -o $MsiPath
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $MsiPath)) {
     Fail "wix build failed, check the output above."

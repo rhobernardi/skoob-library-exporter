@@ -1,4 +1,4 @@
-# Builds dist\skoob.exe: Python, the dependencies and env-template in a single executable
+# Builds dist\skoob-library-exporter.exe: Python, the dependencies and env-template in a single executable
 # The build machine needs Python 3.9+; PyInstaller and the dependencies go into build\venv
 # Usage: powershell -ExecutionPolicy Bypass -File build-exe.ps1
 $ErrorActionPreference = "Stop"
@@ -52,10 +52,10 @@ if ($LASTEXITCODE -ne 0) {
     Fail "pip install failed, check the output above."
 }
 
-Write-Step "Building dist\skoob.exe with PyInstaller"
+Write-Step "Building dist\skoob-library-exporter.exe with PyInstaller"
 New-Item -ItemType Directory -Path $DistDir -Force | Out-Null
 $Separator = [System.IO.Path]::PathSeparator
-& $VenvPython -m PyInstaller --noconfirm --clean --onefile --console --name "skoob" `
+& $VenvPython -m PyInstaller --noconfirm --clean --onefile --console --name "skoob-library-exporter" `
     --add-data "$Root\env-template$Separator." `
     --exclude-module playwright --exclude-module greenlet --exclude-module pyee `
     --distpath $DistDir --workpath $WorkDir --specpath $BuildDir `
@@ -64,7 +64,7 @@ if ($LASTEXITCODE -ne 0) {
     Fail "PyInstaller failed, check the output above."
 }
 
-$ExePath = Join-Path $DistDir "skoob.exe"
+$ExePath = Join-Path $DistDir "skoob-library-exporter.exe"
 if (-not (Test-Path $ExePath)) {
     Fail "PyInstaller did not create $ExePath."
 }
