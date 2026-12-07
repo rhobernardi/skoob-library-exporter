@@ -63,6 +63,7 @@ SKOOB_BROWSER_FALLBACK = os.getenv("SKOOB_BROWSER_FALLBACK", "false").lower() ==
 SKOOB_CHALLENGE_TIMEOUT = 300000
 SKOOB_REQUEST_DELAY = float(os.getenv("SKOOB_REQUEST_DELAY", "2"))
 SKOOB_RETRY_INCOMPLETE_DAYS = int(os.getenv("SKOOB_RETRY_INCOMPLETE_DAYS", "7"))
+SKOOB_CHECKPOINT_EVERY = int(os.getenv("SKOOB_CHECKPOINT_EVERY", "10"))
 SKOOB_API_RETRIES = 2
 SKOOB_RETRY_DELAYS = (15, 30, 60, 120, 300)
 SKOOB_RETRY_STATUS = (403, 429, 500, 502, 503, 504)
@@ -843,6 +844,54 @@ def report_database_changes(added, updated, removed):
         print(t("report.removed", title=title, edition=edition_id))
 
 
+# Keeps one record per edition and per ISBN, in the order of the bookshelf
+def deduplicate_books(entries):
+    books = []
+    seen_editions = set()
+    seen_isbns = {}
+    for book in entries:
+        edition_id = book.get('edition_id')
+        if edition_id in seen_editions:
+            logging.warning(t("log.duplicate_edition", edition=edition_id, title=book.get('title')))
+            continue
+        seen_editions.add(edition_id)
+        isbn = isbn_key(book)
+        if isbn and isbn in seen_isbns:
+            logging.warning(t("log.duplicate_isbn", title=book.get('title'), isbn=isbn))
+            continue
+        if isbn:
+            seen_isbns[isbn] = book
+        books.append(book)
+    return books
+
+
+# Builds the object written to the file, shared by the final save and the checkpoints
+def database_dict(profile, books):
+    return {
+        "total_items": len(books),
+        "user": {
+            "email": EMAIL,
+            "id": profile['user']['id'],
+            "name": profile['user']['name'],
+            "pagemeter": profile['user']['pagemeter'],
+        },
+        "books": books
+    }
+
+
+# Writes what is already in memory, so a crash or Ctrl+C does not lose the run
+# Every shelf record goes to the file: the ones not fetched yet stay incomplete
+# and are fetched again on the next run instead of disappearing
+def save_checkpoint(profile, books) -> bool:
+    try:
+        save_json_file(SKOOB_JSON_DATA_FILE, data=database_dict(profile, books))
+    except Exception as err:
+        logging.warning(t("log.checkpoint_error", err=err))
+        return False
+    logging.info(t("log.checkpoint_saved", count=len(books)))
+    return True
+
+
 # Gets all information and builds the database in JSON format
 # An existing file is updated instead of rebuilt: books already complete are kept
 # without any request and only the missing ones are fetched again
@@ -898,29 +947,24 @@ def build_skoob_json() -> json:
     logging.info(t("log.database_state", kept=len(entries) - len(to_fetch), to_fetch=len(to_fetch)))
     if to_fetch:
         logging.info(t("log.getting_infos"))
-    for book in tqdm(to_fetch, desc=t("ui.processing_books"), unit=t("ui.unit_book")):
-        fill_book_data(book)
-        # Paces the requests to keep Skoob from blocking them
-        if SKOOB_REQUEST_DELAY > 0:
-            time.sleep(SKOOB_REQUEST_DELAY + random.uniform(0, 0.5))
+    try:
+        for index, book in enumerate(tqdm(to_fetch, desc=t("ui.processing_books"), unit=t("ui.unit_book")), start=1):
+            fill_book_data(book)
+            # Paces the requests to keep Skoob from blocking them
+            if SKOOB_REQUEST_DELAY > 0:
+                time.sleep(SKOOOB_REQUEST_DELAY + random.uniform(0, 0.5))
+            # A large shelf is written every few books, so an interrupted run keeps
+            # everything fetched so far instead of losing the whole export
+            if SKOOB_CHECKPOINT_EVERY > 0 and index % SKOOB_CHECKPOINT_EVERY == 0:
+                save_checkpoint(profile, deduplicate_books(entries))
+    except BaseException:
+        # A network failure, a bug or Ctrl+C: save what was fetched, then let the
+        # original exception reach the caller untouched
+        logging.warning(t("log.progress_saved_on_error"))
+        save_checkpoint(profile, deduplicate_books(entries))
+        raise
 
-    # Keeps one record per edition and per ISBN, in the order of the bookshelf
-    books = []
-    seen_editions = set()
-    seen_isbns = {}
-    for book in entries:
-        edition_id = book.get('edition_id')
-        if edition_id in seen_editions:
-            logging.warning(t("log.duplicate_edition", edition=edition_id, title=book.get('title')))
-            continue
-        seen_editions.add(edition_id)
-        isbn = isbn_key(book)
-        if isbn and isbn in seen_isbns:
-            logging.warning(t("log.duplicate_isbn", title=book.get('title'), isbn=isbn))
-            continue
-        if isbn:
-            seen_isbns[isbn] = book
-        books.append(book)
+    books = deduplicate_books(entries)
 
     # Every difference against the file loaded at the start is reported before save
     added = []
@@ -942,16 +986,7 @@ def build_skoob_json() -> json:
     if len(books) != profile["total_items"]:
         logging.warning(t("log.count_mismatch", shelf=profile['total_items'], database=len(books)))
 
-    data = {
-        "total_items": len(books),
-        "user": {
-            "email": EMAIL,
-            "id": profile['user']['id'],
-            "name": profile['user']['name'],
-            "pagemeter": profile['user']['pagemeter'],
-        },
-        "books": books
-    }
+    data = database_dict(profile, books)
 
     logging.info(t("log.data_ready"))
     report_database_changes(added, updated, removed)

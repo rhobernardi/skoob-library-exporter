@@ -77,6 +77,8 @@ Once `.env` is configured, the program opens a menu:
 - **[3]** builds the CSV from the JSON already exported.
 - **[4]** does both at once — the recommended choice on the first run.
 
+The JSON is written to disk every 10 books (`SKOOB_CHECKPOINT_EVERY`) and also when the run is interrupted by a network error, Ctrl+C or any failure: what was already fetched is not lost, and the next run continues from there. The write is atomic (a temporary file renamed at the end), so an interruption during the write does not corrupt the file.
+
 The program waits about 2 seconds between books (configurable through `SKOOB_REQUEST_DELAY`) to avoid overloading Skoob, so a large shelf can take a few minutes.
 
 ### Configuration (`.env`)
@@ -90,6 +92,7 @@ The program waits about 2 seconds between books (configurable through `SKOOB_REQ
 | `SKOOB_USERNAME` | no | your profile name; read and corrected automatically |
 | `SKOOB_REQUEST_DELAY` | no | seconds between books (default `2`) |
 | `SKOOB_RETRY_INCOMPLETE_DAYS` | no | days before an ISBN lookup is retried (default `7`) |
+| `SKOOB_CHECKPOINT_EVERY` | no | books between JSON writes during the export (default `10`; `0` disables) |
 | `LANGUAGE` | no | language of the texts: `en` or `pt`; empty asks on the next run and saves the answer |
 
 Only `EMAIL` has to be filled in by hand: with it, the program asks for the password in the terminal when there is no valid token.

@@ -77,6 +77,8 @@ Depois de configurar o `.env`, o programa abre um menu:
 - **[3]** gera o CSV a partir do JSON já exportado.
 - **[4]** faz os dois de uma vez — é a opção recomendada na primeira execução.
 
+O JSON é gravado no disco a cada 10 livros (`SKOOB_CHECKPOINT_EVERY`) e também quando a execução é interrompida por erro de rede, Ctrl+C ou qualquer falha: o que já foi buscado não se perde, e a próxima execução continua de onde parou. A gravação é atômica (arquivo temporário trocado no final), então uma interrupção no meio da escrita não corrompe o arquivo.
+
 O programa espera cerca de 2 segundos entre um livro e outro (configurável em `SKOOB_REQUEST_DELAY`) para não sobrecarregar o Skoob, então uma estante grande pode levar alguns minutos.
 
 ### Configuração (`.env`)
@@ -90,6 +92,7 @@ O programa espera cerca de 2 segundos entre um livro e outro (configurável em `
 | `SKOOB_USERNAME` | não | nome do seu perfil; lido e corrigido automaticamente |
 | `SKOOB_REQUEST_DELAY` | não | segundos entre livros (padrão `2`) |
 | `SKOOB_RETRY_INCOMPLETE_DAYS` | não | dias antes de procurar de novo o ISBN de um livro (padrão `7`) |
+| `SKOOB_CHECKPOINT_EVERY` | não | livros entre gravações do JSON durante a exportação (padrão `10`; `0` desliga) |
 | `LANGUAGE` | não | idioma dos textos: `en` ou `pt`; vazio pergunta na próxima execução e grava a resposta |
 
 Apenas `EMAIL` precisa ser preenchida à mão: com ela, o programa pede a senha no terminal quando não houver token válido.

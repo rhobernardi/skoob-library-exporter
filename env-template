@@ -11,6 +11,8 @@ TOKEN_CLIENT=login_on_browser_and_paste_jwt_token_here
 USERID=filled_automatically
 SKOOB_USERNAME=filled_automatically
 SKOOB_RETRY_INCOMPLETE_DAYS=7
+# Books between JSON saves during the export. 0 disables the partial saves
+SKOOB_CHECKPOINT_EVERY=10
 
 # Language of the program: en or pt. Empty asks on the next run and saves the answer here
 LANGUAGE=
