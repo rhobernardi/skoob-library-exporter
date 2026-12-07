@@ -183,11 +183,23 @@ def load_json_file(filename) -> json:
         return None
 
 
+# Writes through a temporary file and renames it at the end, so a crash in the
+# middle of the dump never leaves a truncated JSON behind: a broken file stops
+# every later run, because load_json_file() exits when it cannot parse one
 def save_json_file(filename, data):
-    with open(filename, "w", encoding="utf-8") as f:
-        logging.info(t("log.saving_file", file=f"{configs.GREEN}{filename}{configs.RESET}"))
-        json.dump(data, f, indent=4, ensure_ascii=False)
-        logging.info(t("log.file_saved"))
+    temp_file = f"{filename}.tmp"
+    try:
+        with open(temp_file, "w", encoding="utf-8") as f:
+            logging.info(t("log.saving_file", file=f"{configs.GREEN}{filename}{configs.RESET}"))
+            json.dump(data, f, indent=4, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+            logging.info(t("log.file_saved"))
+        os.replace(temp_file, filename)
+    except BaseException:
+        if os.path.exists(temp_file):
+            os.remove(temp_file)
+        raise
     return
 
 
