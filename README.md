@@ -63,7 +63,7 @@ python3 -m venv skoob_export
 source skoob_export/bin/activate      # Windows: skoob_export\Scripts\Activate.ps1
 pip install -r requirements.txt
 cp env-template .env                  # Windows: copy env-template .env
-python3 skoob.py
+python3 skoob_exporter.py
 ```
 
 The scripts do not download the browser. It is only needed for
@@ -117,7 +117,7 @@ Optional settings:
 
 ## Run the scraper
 ```
-python3 skoob.py
+python3 skoob_exporter.py
 ```
 
 Generating the database again updates the existing JSON instead of starting over:

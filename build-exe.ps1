@@ -59,7 +59,7 @@ $Separator = [System.IO.Path]::PathSeparator
     --add-data "$Root\env-template$Separator." `
     --exclude-module playwright --exclude-module greenlet --exclude-module pyee `
     --distpath $DistDir --workpath $WorkDir --specpath $BuildDir `
-    (Join-Path $Root "skoob.py")
+    (Join-Path $Root "skoob_exporter.py")
 if ($LASTEXITCODE -ne 0) {
     Fail "PyInstaller failed, check the output above."
 }

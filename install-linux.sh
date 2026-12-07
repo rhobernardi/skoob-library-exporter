@@ -98,4 +98,4 @@ step "Fill EMAIL and PASSWORD (or TOKEN_CLIENT) in $PROJECT_PATH/.env"
 read -r -p "Press Enter when .env is ready to start the exporter... " _ || true
 
 cd "$PROJECT_PATH"
-"$VENV_PYTHON" "$PROJECT_PATH/skoob.py"
+"$VENV_PYTHON" "$PROJECT_PATH/skoob_exporter.py"

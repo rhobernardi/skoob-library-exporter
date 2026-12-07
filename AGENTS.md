@@ -24,12 +24,12 @@ It is not a web service, it has no database of its own, and it has no build step
 ### File layout
 | File | Role |
 |---|---|
-| `skoob.py` | The whole program: config checks, Skoob scraping, JSON and CSV generation, CLI menu. |
+| `skoob_exporter.py` | The whole program: config checks, Skoob scraping, JSON and CSV generation, CLI menu. |
 | `configs.py` | Only `logging` configuration and ANSI color codes (`RESET`, `RED`, `GREEN`, `YELLOW`, `BLUE`, `GRAY`). |
 | `requirements.txt` | Pinned dependencies. |
 | `env-template` | Model for the environment variables, copied to `.env`. |
-| `install-windows.ps1` | Windows installer for the ZIP download flow: runs from `$PSScriptRoot`, unblocks itself from the browser mark, installs Python 3.9+ with winget (or opens the python.org page) when it is missing, creates the `skoob_export` venv, copies `env-template` to `.env`, installs `requirements.txt`, opens `.env` and runs `skoob.py`. |
-| `install-linux.sh` | Linux installer (`bash install-linux.sh [folder]`, default `$HOME/reading-tracker`): checks Python 3.9+ and Git, clones or pulls the project, creates the `skoob_export` venv, copies `env-template` to `.env`, installs `requirements.txt`, opens `.env` and runs `skoob.py`. It does not run `sudo`, it only prints the `apt`/`dnf`/`pacman`/`zypper` command when Python, `python3-venv` or Git is missing. Neither script downloads the Playwright browser. |
+| `install-windows.ps1` | Windows installer for the ZIP download flow: runs from `$PSScriptRoot`, unblocks itself from the browser mark, installs Python 3.9+ with winget (or opens the python.org page) when it is missing, creates the `skoob_export` venv, copies `env-template` to `.env`, installs `requirements.txt`, opens `.env` and runs `skoob_exporter.py`. |
+| `install-linux.sh` | Linux installer (`bash install-linux.sh [folder]`, default `$HOME/reading-tracker`): checks Python 3.9+ and Git, clones or pulls the project, creates the `skoob_export` venv, copies `env-template` to `.env`, installs `requirements.txt`, opens `.env` and runs `skoob_exporter.py`. It does not run `sudo`, it only prints the `apt`/`dnf`/`pacman`/`zypper` command when Python, `python3-venv` or Git is missing. Neither script downloads the Playwright browser. |
 | `build-exe.ps1` | Builds `dist\skoob-library-exporter.exe` with PyInstaller: creates `build\venv`, installs `requirements.txt` plus PyInstaller there, and packs `env-template` with `--add-data`, excluding `playwright`, `greenlet` and `pyee`. PyInstaller does not cross-compile, so the executable is built on Windows only. |
 | `build-msi.ps1` | Wraps `dist\skoob-library-exporter.exe` in `dist\SkoobLibraryExporter-<version>-x64.msi` with `wix build`, building the executable first when it is missing. WiX refuses to run outside Windows, so this also builds on Windows only. |
 | `installer/Product.wxs` | WiX v5 source of the per-user MSI: `%LOCALAPPDATA%\Programs\SkoobLibraryExporter`, the `payload\**` files (just `skoob-library-exporter.exe`) and Start Menu plus Desktop shortcuts to it. No custom actions: the package installs files only. |
@@ -51,7 +51,7 @@ It is not a web service, it has no database of its own, and it has no build step
 `check_config_status()` runs first: it creates `out/` if missing, and when `TOKEN_CLIENT` is missing or expired it tries `login_with_password()` (only when `EMAIL` and `PASSWORD` are set: one `POST /api/v1/user/signin-by-password`, no retry, 404 means unknown e-mail, 401 means wrong password). If that does not return a token, `login_required()` logs `critical` lines saying that `EMAIL` + `PASSWORD` or `TOKEN_CLIENT` are mandatory — and how to copy the JWT from DevTools — then exits with code 1. **There is no browser login**: Cloudflare blocks the challenge in a Playwright window, so `SkoobBrowser` is only used by `SKOOB_BROWSER_FALLBACK`. The token returned by the password login is written to `.env` by `save_token_client()`, which rewrites only that line, and kept in memory. `valid_token_client()` only decodes the JWT with `verify_signature=False` and checks the `exp` claim through `token_expiration()`; a token valid on paper may still be rejected by the server — the code comment says so explicitly. Only the expiration date is logged, never the token. Every run then calls `get_profile_from_api()`, which reads `GET /api/v1/user/me` with the token and takes `USERID` from `id`, `user_id`, `userId` or `_id` and `SKOOB_USERNAME` from `username`, `nickname`, `user_name` or `slug` (also nested under `user` or `data`). The API value wins over the one in `.env` — a mismatch logs a warning — and both are saved back with `save_env_value()`. `refresh_output_files()` then rebuilds the output file names, which are computed at import time from `USERID`: `skoob-data-{USERID}-{username}.json`, with the username through `safe_filename_part()` (lowercase, accents removed, anything outside `[a-z0-9._-]` turned into `-`) and left out when the API does not return it.
 
 ### Execution flow
-`python3 skoob.py` → `check_config_status()` → `main_menu()` (loop with `clear_screen()` and `input()`):
+`python3 skoob_exporter.py` → `check_config_status()` → `main_menu()` (loop with `clear_screen()` and `input()`):
 
 - `[1] Check existent Skoob database` → `check_database()` → loads the JSON and runs `is_json_complete()`.
 - `[2] Generate new Skoob local database` → `generate_skoob_json()` → `build_skoob_json()`.
@@ -95,9 +95,9 @@ It is not a web service, it has no database of its own, and it has no build step
 - Occasional type hints (`-> bool`, `-> json`), double quotes, 4-space indentation.
 
 ### Known issues / backlog
-- `README.md` and the end of `skoob.py` carry the same TODO list: solve all TODOs, improvements, bugfixes, and refactor the README and the installation steps (`python3 -m venv reading-tracker` inside the cloned folder, the Playwright install, the `.env` copy).
+- `README.md` and the end of `skoob_exporter.py` carry the same TODO list: solve all TODOs, improvements, bugfixes, and refactor the README and the installation steps (`python3 -m venv reading-tracker` inside the cloned folder, the Playwright install, the `.env` copy).
 - TODO in code: refactor the README and the installation steps, check JWT validity before start (partially done), sync an existing JSON with the site, `started_at` is not being written to the CSV.
-- There is no linter or CI: anything touching the real endpoints has to be validated with `python3 skoob.py` and a valid `.env`.
+- There is no linter or CI: anything touching the real endpoints has to be validated with `python3 skoob_exporter.py` and a valid `.env`.
 - The user's e-mail is written into the output JSON — be careful when sharing that file.
 
 ---

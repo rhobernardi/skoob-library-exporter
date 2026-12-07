@@ -26,8 +26,8 @@ if (Get-Item $PSCommandPath -Stream Zone.Identifier -ErrorAction SilentlyContinu
     Unblock-File -Path $PSCommandPath -ErrorAction SilentlyContinue
 }
 
-if (-not (Test-Path (Join-Path $ProjectPath "skoob.py"))) {
-    Fail "skoob.py was not found next to this script. Extract the whole ZIP and run the script from inside the folder."
+if (-not (Test-Path (Join-Path $ProjectPath "skoob_exporter.py"))) {
+    Fail "skoob_exporter.py was not found next to this script. Extract the whole ZIP and run the script from inside the folder."
 }
 
 # Reloads PATH from the registry: a Python installed in this session is not there yet
@@ -130,4 +130,4 @@ Start-Process notepad.exe $EnvFile
 Read-Host "Press Enter when .env is ready to start the exporter"
 
 Set-Location $ProjectPath
-& $VenvPython (Join-Path $ProjectPath "skoob.py")
+& $VenvPython (Join-Path $ProjectPath "skoob_exporter.py")
