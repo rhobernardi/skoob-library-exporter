@@ -888,7 +888,6 @@ def save_checkpoint(profile, books) -> bool:
     except Exception as err:
         logging.warning(t("log.checkpoint_error", err=err))
         return False
-    logging.info(t("log.checkpoint_saved", count=len(books)))
     return True
 
 
@@ -947,15 +946,17 @@ def build_skoob_json() -> json:
     logging.info(t("log.database_state", kept=len(entries) - len(to_fetch), to_fetch=len(to_fetch)))
     if to_fetch:
         logging.info(t("log.getting_infos"))
+    fetched = 0
     try:
-        for index, book in enumerate(tqdm(to_fetch, desc=t("ui.processing_books"), unit=t("ui.unit_book")), start=1):
+        for book in tqdm(to_fetch, desc=t("ui.processing_books"), unit=t("ui.unit_book")):
             fill_book_data(book)
+            fetched += 1
             # Paces the requests to keep Skoob from blocking them
             if SKOOB_REQUEST_DELAY > 0:
                 time.sleep(SKOOB_REQUEST_DELAY + random.uniform(0, 0.5))
             # A large shelf is written every few books, so an interrupted run keeps
             # everything fetched so far instead of losing the whole export
-            if SKOOB_CHECKPOINT_EVERY > 0 and index % SKOOB_CHECKPOINT_EVERY == 0:
+            if SKOOB_CHECKPOINT_EVERY > 0 and fetched % SKOOB_CHECKPOINT_EVERY == 0:
                 save_checkpoint(profile, deduplicate_books(entries))
     except BaseException:
         # A network failure, a bug or Ctrl+C: save what was fetched, then let the
