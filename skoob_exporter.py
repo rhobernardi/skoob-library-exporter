@@ -952,7 +952,7 @@ def build_skoob_json() -> json:
             fill_book_data(book)
             # Paces the requests to keep Skoob from blocking them
             if SKOOB_REQUEST_DELAY > 0:
-                time.sleep(SKOOOB_REQUEST_DELAY + random.uniform(0, 0.5))
+                time.sleep(SKOOB_REQUEST_DELAY + random.uniform(0, 0.5))
             # A large shelf is written every few books, so an interrupted run keeps
             # everything fetched so far instead of losing the whole export
             if SKOOB_CHECKPOINT_EVERY > 0 and index % SKOOB_CHECKPOINT_EVERY == 0:
