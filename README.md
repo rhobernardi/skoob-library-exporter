@@ -48,11 +48,17 @@ Suas credenciais ficam **apenas na sua máquina**, em um arquivo de ambiente `.e
 - O `.env` **não é enviado para lugar nenhum**: o programa não tem servidor, não tem telemetria e não manda os seus dados para terceiros.
 - O e-mail e a senha são usados em um único lugar: na requisição de login para o próprio Skoob, que devolve um token de acesso. É esse token que o programa usa para ler a sua estante.
 - O `.env` está no `.gitignore` do projeto, então ele nunca vai para o Git.
-- Se não se sentir confortável em guardar a senha no arquivo, use a opção alternativa `TOKEN_CLIENT`: você mesmo pode fazer a autenticação no site e cola o token da sua sessão do navegador e deixa a senha fora do arquivo (os guias de instalação mostram como fazer isso passo a passo).
+- **A senha não precisa estar no arquivo.** Quando não há um token válido, o programa pede o e-mail e a senha no terminal, mostrando um `*` por caractere. O que você digita ali existe só na memória, durante a requisição: nada é gravado. O arquivo guarda o e-mail e o token.
+- Se você mesmo escrever `PASSWORD` no `.env`, aí a senha fica em texto puro no disco — é o único caminho em que ela chega ao arquivo.
+- Se não se sentir confortável nem em digitar a senha, use a opção alternativa `TOKEN_CLIENT`: você mesmo pode fazer a autenticação no site e cola o token da sua sessão do navegador (os guias de instalação mostram como fazer isso passo a passo).
 
 Os arquivos JSON gerados em `out/` contêm o seu ID, o seu e-mail, o seu username do Skoob e os seus dados de leitura. Evite compartilhá-los sem antes renomeá-los.
 
 Os arquivos CSV são próprios para importação e não contêm dados pessoais a não ser o nome para identificação. Renomeie-os para importar em outros sites.
+
+### Idioma
+
+A primeira tela pede o idioma: **English** ou **Português (Brasil)**. Todos os textos e mensagens de log daquela execução usam o idioma escolhido. A escolha não é gravada: a próxima execução pergunta de novo.
 
 ### Uso
 
@@ -78,22 +84,31 @@ O programa espera cerca de 2 segundos entre um livro e outro (configurável em `
 | Variável | Obrigatória | O que é |
 |---|---|---|
 | `EMAIL` | sim | e-mail da sua conta no Skoob |
-| `PASSWORD` | não | sua senha; com o e-mail, é usada para o programa fazer o login sozinho |
+| `PASSWORD` | não | sua senha, se você quiser deixá-la no arquivo; sem ela o programa pergunta no terminal. É o único caso em que a senha chega ao disco |
 | `TOKEN_CLIENT` | sim, se não houver `PASSWORD` | token JWT copiado de uma sessão autenticada no navegador |
 | `USERID` | não | código do seu perfil; lido e corrigido automaticamente |
 | `SKOOB_USERNAME` | não | nome do seu perfil; lido e corrigido automaticamente |
 | `SKOOB_REQUEST_DELAY` | não | segundos entre livros (padrão `2`) |
 | `SKOOB_RETRY_INCOMPLETE_DAYS` | não | dias antes de procurar de novo o ISBN de um livro (padrão `7`) |
 
-Apenas `EMAIL` e (`PASSWORD` ou `TOKEN_CLIENT`) precisam ser preenchidas à mão.
+Apenas `EMAIL` precisa ser preenchida à mão: com ela, o programa pede a senha no terminal quando não houver token válido.
 
 ### Limitações conhecidas
 
 - Livros sem ISBN cadastrado no Skoob não são um erro: eles aparecem no fim da execução com o ISBN vazio, e o programa tenta de novo depois de `SKOOB_RETRY_INCOMPLETE_DAYS`. Você pode também tentar mudar a versão do seu livro dentro do site do Skoob para uma versão que tenha o ISBN. Após isso, basta rodar o programa novamente e ele atualiza sua lista automaticamente.
 - O CSV preenche as colunas do Goodreads que o Skoob tem (título, autor, ISBN, nota, status, datas); as demais ficam vazias.
-- O token expira (cerca de 30 dias), mas o programa gera um novo automaticamente enquanto houver `EMAIL` \+ `PASSWORD`.
+- O token expira (cerca de 30 dias); quando isso acontece, o programa usa o `PASSWORD` do arquivo se houver, e senão pede a senha no terminal e grava o novo token.
 - Não há como puxar os registros de progresso dos livros, uma vez que esses dados vem do website e não do app de celular. Ele só te entrega a lista de livros com as informações de cada um e as categorias "Quero Ler", "Lendo", "Lido", etc.
 - Não testei a autenticação com o Skeelo, somente com email e senha do Skoob. Mas qualquer meio de autenticação é possível resgatar o `TOKEN_CLIENT` e autenticar normalmente.
+
+### Melhorias planejadas
+
+Ainda não implementadas, em ordem de prioridade:
+
+- **Login sem senha.** O site do Skoob autentica com um link enviado por e-mail. Automatizar isso exigiria pedir o link e extrair o token que ele carrega; a requisição por trás do link não é documentada, então o programa não a imita.
+- **Guardar o token no cofre do sistema** (Windows Credential Manager, Secret Service no Linux) em vez do `.env` em texto puro.
+- **Renovar o token antes de expirar**, e não só quando a execução começa.
+- **Um modo `--dry-run`**, que lê a estante e mostra as mudanças sem gravar.
 
 ---
 
