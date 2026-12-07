@@ -58,7 +58,7 @@ The CSV files are ready for importing and contain no personal data other than th
 
 ### Language
 
-The first screen asks for the language: **English** or **Português (Brasil)**. Every text and log line uses the chosen language, and the choice is saved in `LANGUAGE` in `.env`: later runs start in that language without asking. To change it, edit the `LANGUAGE` line (or clear its value) and run again.
+The first screen asks for the language: **Português (Brasil)**, the default (just press Enter), or **English**. Every text and log line uses the chosen language, and the choice is saved in `LANGUAGE` in `.env`: later runs start in that language without asking. To change it, edit the `LANGUAGE` line (or clear its value) and run again.
 
 ### Usage
 

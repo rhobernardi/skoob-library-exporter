@@ -1031,10 +1031,10 @@ def choose_language():
         print()
         print("=" * 40)
         answer = input(LANGUAGE_PROMPT).strip().lower()
-        if answer in ("", "1"):
-            return "en"
-        if answer in ("2", "pt", "pt-br", "portugues", "português"):
+        if answer in ("", "1", "pt", "pt-br", "portugues", "português"):
             return "pt"
+        if answer in ("2", "en", "en-us"):
+            return "en"
         # Anything else redraws the same screen with the complaint in the chosen language
         clear_screen()
         print("=" * 40)

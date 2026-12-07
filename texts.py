@@ -3,13 +3,14 @@
 # written inside the logic
 
 # The language screen shows both names, so it is readable before a choice
+# Portuguese comes first, so an empty answer (just Enter) keeps it
 LANGUAGE_OPTIONS = (
-    ("1", "English"),
-    ("2", "Português (Brasil)"),
+    ("1", "Português (Brasil)"),
+    ("2", "English"),
 )
 LANGUAGE_PROMPT = "  Language / Idioma [1]: "
 
-LANG = "en"
+LANG = "pt"
 
 TEXTS = {
     "en": {

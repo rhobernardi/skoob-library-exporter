@@ -26,7 +26,7 @@ It is not a web service, it has no database of its own, and it has no build step
 |---|---|
 | `skoob_exporter.py` | The whole program: config checks, Skoob scraping, JSON and CSV generation, CLI menu. |
 | `configs.py` | Only `logging` configuration and ANSI color codes (`RESET`, `RED`, `GREEN`, `YELLOW`, `BLUE`, `GRAY`). |
-| `texts.py` | Every text the user reads, in `en` and `pt`, plus `LANG`, `t()` and `set_language()`, and the bilingual labels of the language screen. Data only: it imports nothing from the program. |
+| `texts.py` | Every text the user reads, in `en` and `pt`, plus `LANG`, `t()` and `set_language()`, and the bilingual labels of the language screen. Portuguese is listed first and `LANG` starts as `pt`, so an empty answer on the screen keeps it. Data only: it imports nothing from the program. |
 | `requirements.txt` | Pinned dependencies. |
 | `env-template` | Model for the environment variables, copied to `.env`. |
 | `install-windows.ps1` | Windows installer for the ZIP download flow: runs from `$PSScriptRoot`, unblocks itself from the browser mark, installs Python 3.9+ with winget (or opens the python.org page) when it is missing, creates the `skoob_export` venv, copies `env-template` to `.env`, installs `requirements.txt`, opens `.env` and runs `skoob_exporter.py`. |

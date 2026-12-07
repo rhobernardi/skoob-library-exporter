@@ -58,7 +58,7 @@ Os arquivos CSV são próprios para importação e não contêm dados pessoais a
 
 ### Idioma
 
-A primeira tela pede o idioma: **English** ou **Português (Brasil)**. Todos os textos e mensagens de log usam o idioma escolhido, e a escolha fica gravada em `LANGUAGE` no `.env`: as execuções seguintes já começam naquele idioma, sem perguntar. Para trocar, edite a linha `LANGUAGE` (ou apague o valor) e rode de novo.
+A primeira tela pede o idioma: **Português (Brasil)**, que é o padrão (basta apertar Enter), ou **English**. Todos os textos e mensagens de log usam o idioma escolhido, e a escolha fica gravada em `LANGUAGE` no `.env`: as execuções seguintes já começam naquele idioma, sem perguntar. Para trocar, edite a linha `LANGUAGE` (ou apague o valor) e rode de novo.
 
 ### Uso
 
