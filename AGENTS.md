@@ -32,9 +32,7 @@ It is not a web service, it has no database of its own, and it has no build step
 | `install-windows.ps1` | Windows installer for the ZIP download flow: runs from `$PSScriptRoot`, unblocks itself from the browser mark, installs Python 3.9+ with winget (or opens the python.org page) when it is missing, creates the `skoob_export` venv, copies `env-template` to `.env`, installs `requirements.txt`, opens `.env` and runs `skoob_exporter.py`. |
 | `install-linux.sh` | Linux installer (`bash install-linux.sh [folder]`, default `$HOME/reading-tracker`): checks Python 3.9+ and Git, clones or pulls the project, creates the `skoob_export` venv, copies `env-template` to `.env`, installs `requirements.txt`, opens `.env` and runs `skoob_exporter.py`. It does not run `sudo`, it only prints the `apt`/`dnf`/`pacman`/`zypper` command when Python, `python3-venv` or Git is missing. |
 | `build-exe.ps1` | Builds `dist\skoob-library-exporter.exe` with PyInstaller: creates `build\venv`, installs `requirements.txt` plus PyInstaller there, and packs `env-template` with `--add-data`, excluding the unused optional packages (`playwright`, `greenlet`, `pyee`). PyInstaller does not cross-compile, so the executable is built on Windows only. |
-| `build-msi.ps1` | Wraps `dist\skoob-library-exporter.exe` in `dist\SkoobLibraryExporter-<version>-x64.msi` with `wix build`, building the executable first when it is missing. WiX refuses to run outside Windows, so this also builds on Windows only. |
-| `installer/Product.wxs` | WiX v5 source of the per-user MSI: `%LOCALAPPDATA%\Programs\SkoobLibraryExporter`, the `payload\**` files (just `skoob-library-exporter.exe`) and Start Menu plus Desktop shortcuts to it. No custom actions: the package installs files only. |
-| `.gitignore` | Standard Python template; ignores `.env`, `out/`, `dist/` and `installer/payload/`. |
+| `.gitignore` | Standard Python template; ignores `.env`, `out/` and `dist/`. |
 
 ### Environment variables (`.env`, loaded with `python-dotenv`)
 | Variable | Where it comes from | Required |
