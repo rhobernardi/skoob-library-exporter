@@ -58,7 +58,7 @@ The CSV files are ready for importing and contain no personal data other than th
 
 ### Language
 
-The first screen asks for the language: **English** or **Português (Brasil)**. Every text and log line of that run uses the chosen language. The choice is not stored: the next run asks again.
+The first screen asks for the language: **English** or **Português (Brasil)**. Every text and log line uses the chosen language, and the choice is saved in `LANGUAGE` in `.env`: later runs start in that language without asking. To change it, edit the `LANGUAGE` line (or clear its value) and run again.
 
 ### Usage
 
@@ -90,6 +90,7 @@ The program waits about 2 seconds between books (configurable through `SKOOB_REQ
 | `SKOOB_USERNAME` | no | your profile name; read and corrected automatically |
 | `SKOOB_REQUEST_DELAY` | no | seconds between books (default `2`) |
 | `SKOOB_RETRY_INCOMPLETE_DAYS` | no | days before an ISBN lookup is retried (default `7`) |
+| `LANGUAGE` | no | language of the texts: `en` or `pt`; empty asks on the next run and saves the answer |
 
 Only `EMAIL` has to be filled in by hand: with it, the program asks for the password in the terminal when there is no valid token.
 

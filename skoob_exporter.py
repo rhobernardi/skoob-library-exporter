@@ -48,6 +48,7 @@ USERID = os.getenv("USERID")
 SKOOB_USERNAME = os.getenv("SKOOB_USERNAME")
 TOKEN_CLIENT = os.getenv("TOKEN_CLIENT")
 PASSWORD = os.getenv("PASSWORD")
+LANGUAGE = os.getenv("LANGUAGE")
 
 OUT_FOLDER = "out"
 SKOOB_JSON_DATA_FILE = f"{OUT_FOLDER}/skoob-data-{USERID}.json"
@@ -1007,6 +1008,16 @@ def build_goodreads_csv():
 def clear_screen():
     os.system('cls' if os.name == 'nt' else 'clear')
 
+# Turns what the env file holds into "en" or "pt", or None when it means nothing
+def normalize_language(value):
+    code = (value or "").strip().lower().replace("_", "-")
+    if code.startswith("pt"):
+        return "pt"
+    if code.startswith("en"):
+        return "en"
+    return None
+
+
 # Asks the language before anything else, redrawing the screen like the main menu
 def choose_language():
     while True:
@@ -1021,11 +1032,9 @@ def choose_language():
         print("=" * 40)
         answer = input(LANGUAGE_PROMPT).strip().lower()
         if answer in ("", "1"):
-            set_language("en")
-            return
+            return "en"
         if answer in ("2", "pt", "pt-br", "portugues", "português"):
-            set_language("pt")
-            return
+            return "pt"
         # Anything else redraws the same screen with the complaint in the chosen language
         clear_screen()
         print("=" * 40)
@@ -1037,6 +1046,18 @@ def choose_language():
         print()
         print("=" * 40)
         print(t("lang.invalid"))
+
+
+# Uses the language saved in the env file, or asks once and saves the answer there
+def ensure_language():
+    global LANGUAGE
+    saved = normalize_language(LANGUAGE)
+    if saved:
+        set_language(saved)
+        return
+    LANGUAGE = choose_language()
+    set_language(LANGUAGE)
+    save_env_value("LANGUAGE", LANGUAGE)
 
 def main_menu():
     while True:
@@ -1109,7 +1130,7 @@ def export_library_and_csv():
 if __name__ == "__main__":
     try:
         # The language comes first, so every message below it is already translated
-        choose_language()
+        ensure_language()
         if PACKAGED_ENV_ERROR is not None:
             print(t("frozen.env_error", err=PACKAGED_ENV_ERROR))
             exit(1)

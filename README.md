@@ -58,7 +58,7 @@ Os arquivos CSV são próprios para importação e não contêm dados pessoais a
 
 ### Idioma
 
-A primeira tela pede o idioma: **English** ou **Português (Brasil)**. Todos os textos e mensagens de log daquela execução usam o idioma escolhido. A escolha não é gravada: a próxima execução pergunta de novo.
+A primeira tela pede o idioma: **English** ou **Português (Brasil)**. Todos os textos e mensagens de log usam o idioma escolhido, e a escolha fica gravada em `LANGUAGE` no `.env`: as execuções seguintes já começam naquele idioma, sem perguntar. Para trocar, edite a linha `LANGUAGE` (ou apague o valor) e rode de novo.
 
 ### Uso
 
@@ -90,6 +90,7 @@ O programa espera cerca de 2 segundos entre um livro e outro (configurável em `
 | `SKOOB_USERNAME` | não | nome do seu perfil; lido e corrigido automaticamente |
 | `SKOOB_REQUEST_DELAY` | não | segundos entre livros (padrão `2`) |
 | `SKOOB_RETRY_INCOMPLETE_DAYS` | não | dias antes de procurar de novo o ISBN de um livro (padrão `7`) |
+| `LANGUAGE` | não | idioma dos textos: `en` ou `pt`; vazio pergunta na próxima execução e grava a resposta |
 
 Apenas `EMAIL` precisa ser preenchida à mão: com ela, o programa pede a senha no terminal quando não houver token válido.
 
