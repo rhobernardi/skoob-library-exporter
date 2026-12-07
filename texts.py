@@ -276,7 +276,9 @@ TEXTS = {
 
 
 # Returns the text of one key in the chosen language, falling back to English
-def t(key, **kwargs) -> str:
+# The key is positional-only, so a text that carries a {key} placeholder can be
+# filled with t("some.key", key=...) instead of colliding with the argument
+def t(key, /, **kwargs) -> str:
     text = TEXTS.get(LANG, TEXTS["en"]).get(key)
     if text is None:
         text = TEXTS["en"].get(key, key)
