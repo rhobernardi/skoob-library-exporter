@@ -53,7 +53,7 @@ It is not a web service, it has no database of its own, and it has no build step
 ### Execution flow
 `python3 skoob_exporter.py` → `ensure_language()` (a valid `LANGUAGE` in `.env` is applied through `set_language()` and the screen is skipped; an empty or unknown value shows the language screen, stores the answer in `LANG` and writes it to `LANGUAGE`) → `check_config_status()` (which asks the credentials and prints the privacy notice when no token works) → `main_menu()` (loop with `clear_screen()` and `input()`):
 
-- `[1] Check local Skoob database` → `check_database()` → loads the JSON and runs `is_json_complete()`.
+- `[1] Check local Skoob database` → `check_database()` → `plan_database()` (the shelf matching the export uses, with no per-book request) and `is_json_complete()` over the shelf as it is now, so it logs the same `books_found`/`database_state` lines as the export and lists the books without ISBN. It writes nothing.
 - `[2] Export Skoob library` → `generate_skoob_json()` → `build_skoob_json()`.
 - `[3] Generate Goodreads CSV file to import` → `generate_csv_goodreads()` → `build_goodreads_csv()`.
 - `[4] Export Skoob library and generate Goodreads CSV` → `export_library_and_csv()` → `build_goodreads_csv()`, which builds the JSON first so the shelf is fetched once.
@@ -71,7 +71,7 @@ It is not a web service, it has no database of its own, and it has no build step
 ### Important behaviors (easy to break)
 - `build_skoob_json()` **updates** an existing JSON instead of rebuilding it: it always reads the bookshelf (one request), keeps the per-book data of records that `is_book_complete()` accepts, and calls `fill_book_data()` only for the missing ones. Delete the file to force a fresh scrape.
 - `build_goodreads_csv()` **always overwrites** the CSV and depends on the already-built JSON.
-- `is_json_complete()` only warns (log + print) about books without ISBN/ISBN13; it returns `False` but raises nothing.
+- `is_json_complete()` only warns (log + print) about books without ISBN/ISBN13; it returns `False` but raises nothing. It reads the ISBNs through `isbn_key()`, so a record that was never fetched (no ISBN keys) is reported as incomplete instead of raising `KeyError`.
 - `build_skoob_json()` ends by comparing the final list with the file loaded at the start and printing every change: `added`, `updated` (field by field, `old -> new`) and `removed`, through `report_database_changes()`. `describe_book_changes()` ignores `last_fetched_at` (it changes on every refetch); with no difference the run says the database already matches the shelf. A shelf edit such as `status` moving to `reading` must therefore always show up there.
 - `build_skoob_json()` mutates each book dict (`book['ISBN']`, `book['status']`, etc.) — the saved JSON is that same mutated object.
 - The CSV fills only a subset of the Goodreads header columns; the rest stay empty. Status mapping: `want_to_read→to-read`, `reading→currently-reading`, `read→read`.

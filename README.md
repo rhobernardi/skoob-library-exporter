@@ -72,7 +72,7 @@ Depois de configurar o `.env`, o programa abre um menu:
  [0] Exit
 ```
 
-- **[1]** confere o JSON já existente e lista os livros sem ISBN.
+- **[1]** compara o JSON já existente com a estante do Skoob: mostra quantos livros estão em dia e quantos serão buscados, e lista os livros sem ISBN. Não grava nada.
 - **[2]** exporta a biblioteca para o JSON.
 - **[3]** gera o CSV a partir do JSON já exportado.
 - **[4]** faz os dois de uma vez — é a opção recomendada na primeira execução.

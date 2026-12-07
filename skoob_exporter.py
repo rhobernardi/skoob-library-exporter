@@ -720,9 +720,11 @@ def is_json_complete(json) -> bool:
     if not json:
         return None
     logging.info(t("log.integrity_check"))
+    # A record that was never fetched has no ISBN keys at all, so it counts as
+    # incomplete instead of raising KeyError when it is read here
     books_without_isbn = [
-        (book["title"], book["edition_id"], book["ISBN"], book["ISBN13"])
-        for book in json["books"] if book.get("ISBN") == "" and book.get("ISBN13") == ""
+        (book.get("title"), book.get("edition_id"), book.get("ISBN"), book.get("ISBN13"))
+        for book in json.get("books", []) if not isbn_key(book)
     ]
     if len(books_without_isbn) != 0:
         logging.warning(t("log.books_without_isbn", count=len(books_without_isbn)))
@@ -891,12 +893,9 @@ def save_checkpoint(profile, books) -> bool:
     return True
 
 
-# Gets all information and builds the database in JSON format
-# An existing file is updated instead of rebuilt: books already complete are kept
-# without any request and only the missing ones are fetched again
-# Books are matched by edition id and by ISBN, so a book whose edition changed on
-# the website does not become a second copy of itself
-def build_skoob_json() -> json:
+# Reads the existing file and the shelf and decides what is already up to date
+# No per book request happens here, so the export and the check share the same rules
+def plan_database():
     existing = load_json_file(SKOOB_JSON_DATA_FILE)
     existing_books = existing.get("books", []) if isinstance(existing, dict) else []
     old_by_edition = {}
@@ -944,6 +943,16 @@ def build_skoob_json() -> json:
         to_fetch.append(book)
 
     logging.info(t("log.database_state", kept=len(entries) - len(to_fetch), to_fetch=len(to_fetch)))
+    return profile, old_by_edition, entries, to_fetch
+
+
+# Gets all information and builds the database in JSON format
+# An existing file is updated instead of rebuilt: books already complete are kept
+# without any request and only the missing ones are fetched again
+# Books are matched by edition id and by ISBN, so a book whose edition changed on
+# the website does not become a second copy of itself
+def build_skoob_json() -> json:
+    profile, old_by_edition, entries, to_fetch = plan_database()
     if to_fetch:
         logging.info(t("log.getting_infos"))
     fetched = 0
@@ -1145,7 +1154,10 @@ def check_database():
     clear_screen()
     print(t("ui.check_title"))
     print("")
-    is_json_complete(load_json_file(filename=SKOOB_JSON_DATA_FILE))
+    # The same shelf matching the export uses, so the counts and the ISBN list
+    # describe what the next export would do. Nothing is fetched or written.
+    profile, _old_by_edition, entries, _to_fetch = plan_database()
+    is_json_complete(database_dict(profile, deduplicate_books(entries)))
     input(t("ui.press_enter_menu"))
 
 def generate_skoob_json():
