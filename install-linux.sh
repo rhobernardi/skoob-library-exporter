@@ -3,8 +3,8 @@
 # Usage: bash install-linux.sh [folder]
 set -euo pipefail
 
-REPO_URL="https://github.com/rhobernardi/reading-tracker.git"
-DEFAULT_PATH="$HOME/reading-tracker"
+REPO_URL="https://github.com/rhobernardi/skoob-library-exporter.git"
+DEFAULT_PATH="$HOME/skoob-library-exporter"
 MIN_PYTHON="3.9"
 VENV_NAME="skoob_export"
 PROJECT_PATH="${1:-$DEFAULT_PATH}"

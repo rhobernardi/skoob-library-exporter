@@ -19,8 +19,8 @@ The program ships as a single Windows executable. There is no installer: you dow
 
 ## Step 1 — Download the program from the Releases tab
 
-1. Open the repository on GitHub: <https://github.com/rhobernardi/reading-tracker>
-2. Click the **Releases** tab (on the right column, or go to `github.com/rhobernardi/reading-tracker/releases`).
+1. Open the repository on GitHub: <https://github.com/rhobernardi/skoob-library-exporter>
+2. Click the **Releases** tab (on the right column, or go to `https://github.com/rhobernardi/skoob-library-exporter/releases`).
 3. In the latest release, open the **Assets** section.
 4. Download the file:
 
@@ -40,7 +40,7 @@ The program ships as a single Windows executable. There is no installer: you dow
 
 ## Step 2 — Put the program in a folder
 
-1. Create a folder of your own for the program, for example `Documents\SkoobExporter`. **Do not** run it from inside the Downloads folder or from inside the ZIP: the program writes `.env` and the `out\` folder next to itself.
+1. Create a folder of your own for the program, for example `Documents\skoob-library-exporter`. **Do not** run it from inside the Downloads folder or from inside the ZIP: the program writes `.env` and the `out\` folder next to itself.
 2. Move `skoob-library-exporter.exe` into that folder.
 3. If Windows blocks the file, right-click it → **Properties** → check **Unblock** → **OK**.
 4. If the blue **"Windows protected your PC"** screen appears when you open the program, click **More info** and then **Run anyway**. It shows up because the executable has no paid code-signing certificate; it is the standard warning for downloaded programs.

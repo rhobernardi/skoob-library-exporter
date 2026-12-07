@@ -36,8 +36,8 @@ Se a versão for menor que 3.9 ou o `venv` faltar, instale com o comando da sua 
 
 ## Passo 1 — Baixar o programa na aba Releases
 
-1. Abra o repositório no GitHub: <https://github.com/rhobernardi/reading-tracker>
-2. Clique na aba **Releases** (ou acesse `github.com/rhobernardi/reading-tracker/releases`).
+1. Abra o repositório no GitHub: <https://github.com/rhobernardi/skoob-library-exporter>
+2. Clique na aba **Releases** (ou acesse `https://github.com/rhobernardi/skoob-library-exporter/releases`).
 3. Na release mais recente, abra a seção **Assets**.
 4. Baixe **Source code (tar.gz)** — ou **Source code (zip)**, se preferir.
 
@@ -55,21 +55,21 @@ No terminal, vá até a pasta onde o download foi feito (`~/Downloads` normalmen
 
 ```
 cd ~/Downloads
-tar -xzf reading-tracker-*.tar.gz
+tar -xzf skoob-library-exporter-*.tar.gz
 ```
 
 Se você baixou o ZIP:
 
 ```
 cd ~/Downloads
-unzip reading-tracker-*.zip
+unzip skoob-library-exporter-*.zip
 ```
 
-Isso cria uma pasta como `reading-tracker-<versão>`. Mova-a para um lugar permanente, onde você quer manter o programa e os seus dados:
+Isso cria uma pasta como `skoob-library-exporter-<versão>`. Mova-a para um lugar permanente, onde você quer manter o programa e os seus dados:
 
 ```
-mv reading-tracker-* ~/reading-tracker
-cd ~/reading-tracker
+mv skoob-library-exporter-* ~/skoob-library-exporter
+cd ~/skoob-library-exporter
 ls
 ```
 
@@ -262,11 +262,11 @@ Pronto: o CSV está gerado e pode ser importado.
 
 Se você prefere não fazer os passos 2 a 6 à mão, o projeto tem um script que faz tudo: confere o Python e o Git, clona o repositório (ou atualiza o clone existente), cria o ambiente virtual, copia o `env-template` para `.env`, instala as dependências e inicia o programa.
 
-Ele precisa do **Git** instalado e clona o projeto em `~/reading-tracker` por padrão:
+Ele precisa do **Git** instalado e clona o projeto em `~/skoob-library-exporter` por padrão:
 
 ```
 cd ~/Downloads
-bash install-linux.sh                          # instala em ~/reading-tracker
+bash install-linux.sh                          # instala em ~/skoob-library-exporter
 bash install-linux.sh ~/ferramentas/skoob      # ou em outra pasta
 ```
 

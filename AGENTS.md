@@ -19,7 +19,7 @@ It is not a web service, it has no database of its own, and it has no build step
 - **Python 3** (f-strings and `datetime.timezone`, so 3.9+ in practice).
 - No framework, no project manager, no automated tests, no CI.
 - Dependencies pinned in `requirements.txt`: `requests`, `PyJWT`, `python-dotenv`, `tqdm`, `urllib3`, `certifi`, `charset-normalizer`, `idna`, `colorama`.
-- Setup: `python3 -m venv reading-tracker` → `source bin/activate` → `pip install -r requirements.txt`.
+- Setup: `python3 -m venv skoob-library-exporter` → `source bin/activate` → `pip install -r requirements.txt`.
 
 ### File layout
 | File | Role |
@@ -30,7 +30,7 @@ It is not a web service, it has no database of its own, and it has no build step
 | `requirements.txt` | Pinned dependencies. |
 | `env-template` | Model for the environment variables, copied to `.env`. |
 | `install-windows.ps1` | Windows installer for the ZIP download flow: runs from `$PSScriptRoot`, unblocks itself from the browser mark, installs Python 3.9+ with winget (or opens the python.org page) when it is missing, creates the `skoob_export` venv, copies `env-template` to `.env`, installs `requirements.txt`, opens `.env` and runs `skoob_exporter.py`. |
-| `install-linux.sh` | Linux installer (`bash install-linux.sh [folder]`, default `$HOME/reading-tracker`): checks Python 3.9+ and Git, clones or pulls the project, creates the `skoob_export` venv, copies `env-template` to `.env`, installs `requirements.txt`, opens `.env` and runs `skoob_exporter.py`. It does not run `sudo`, it only prints the `apt`/`dnf`/`pacman`/`zypper` command when Python, `python3-venv` or Git is missing. |
+| `install-linux.sh` | Linux installer (`bash install-linux.sh [folder]`, default `$HOME/skoob-library-exporter`): checks Python 3.9+ and Git, clones or pulls the project, creates the `skoob_export` venv, copies `env-template` to `.env`, installs `requirements.txt`, opens `.env` and runs `skoob_exporter.py`. It does not run `sudo`, it only prints the `apt`/`dnf`/`pacman`/`zypper` command when Python, `python3-venv` or Git is missing. |
 | `build-exe.ps1` | Builds `dist\skoob-library-exporter.exe` with PyInstaller: creates `build\venv`, installs `requirements.txt` plus PyInstaller there, and packs `env-template` with `--add-data`, excluding the unused optional packages (`playwright`, `greenlet`, `pyee`). PyInstaller does not cross-compile, so the executable is built on Windows only. |
 | `build-linux.sh` | Same build as `build-exe.ps1` for Linux: `bash build-linux.sh` creates `build/venv`, installs `requirements.txt` plus PyInstaller there and writes `dist/skoob-library-exporter`, an ELF file, with the same `--add-data` of `env-template` and the same exclusions (`playwright`, `greenlet`, `pyee`). The only difference is the `:` separator of `--add-data`, which POSIX needs instead of the `;` used on Windows. PyInstaller does not cross-compile, so this builds on Linux only. |
 | `.gitignore` | Standard Python template; ignores `.env`, `out/` and `dist/`. |
@@ -98,7 +98,7 @@ It is not a web service, it has no database of its own, and it has no build step
 - Occasional type hints (`-> bool`, `-> json`), double quotes, 4-space indentation.
 
 ### Known issues / backlog
-- The TODO list lives at the end of `skoob_exporter.py` only: solve all TODOs, improvements, bugfixes, and refactor the README and the installation steps (`python3 -m venv reading-tracker` inside the cloned folder, the `.env` copy). `README.md` no longer carries a roadmap/TODO section.
+- The TODO list lives at the end of `skoob_exporter.py` only: solve all TODOs, improvements, bugfixes, and refactor the README and the installation steps (`python3 -m venv skoob-library-exporter` inside the cloned folder, the `.env` copy). `README.md` no longer carries a roadmap/TODO section.
 - TODO in code: refactor the README and the installation steps, check JWT validity before start (partially done), sync an existing JSON with the site, `started_at` is not being written to the CSV.
 - Passwordless login is the planned replacement for the terminal password: Skoob sends a login link by e-mail, and the request behind that link has to be captured in a browser before it can be automated. The other ideas (OS keyring, early token renewal, `--dry-run`) are listed in the READMEs' "Planned improvements" section.
 - There is no linter or CI: anything touching the real endpoints has to be validated with `python3 skoob_exporter.py` and a valid `.env`.

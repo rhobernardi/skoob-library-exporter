@@ -15,7 +15,7 @@ Pick the guide for your system:
 
 The guides take you from the download on the Releases tab to the CSV file ready to import into Goodreads, with a placeholder for the screenshot of each step.
 
-Summary: download the executable from the [Releases tab](https://github.com/rhobernardi/reading-tracker/releases), put it in a folder of your own, fill `.env` with your e-mail and password (or the token) and run it. On Linux the program runs with Python 3.9+.
+Summary: download the executable from the [Releases tab](https://github.com/rhobernardi/skoob-library-exporter/releases), put it in a folder of your own, fill `.env` with your e-mail and password (or the token) and run it. On Linux the program runs with Python 3.9+.
 
 ---
 

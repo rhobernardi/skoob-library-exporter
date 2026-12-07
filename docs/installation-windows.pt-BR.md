@@ -19,8 +19,8 @@ O programa é distribuído como um único arquivo executável para Windows. Não
 
 ## Passo 1 — Baixar o programa na aba Releases
 
-1. Abra o repositório no GitHub: <https://github.com/rhobernardi/reading-tracker>
-2. Clique na aba **Releases** (na coluna da direita, ou em `github.com/rhobernardi/reading-tracker/releases`).
+1. Abra o repositório no GitHub: <https://github.com/rhobernardi/skoob-library-exporter>
+2. Clique na aba **Releases** (na coluna da direita, ou em `https://github.com/rhobernardi/skoob-library-exporter/releases`).
 3. Na release mais recente, abra a seção **Assets**.
 4. Baixe o arquivo:
 
@@ -40,7 +40,7 @@ O programa é distribuído como um único arquivo executável para Windows. Não
 
 ## Passo 2 — Colocar o programa em uma pasta
 
-1. Crie uma pasta sua para o programa, por exemplo `Documentos\SkoobExporter`. **Não** rode o executável de dentro da pasta Downloads nem de dentro do ZIP: o programa grava o `.env` e a pasta `out\` ao lado dele.
+1. Crie uma pasta sua para o programa, por exemplo `Documentos\skoob-library-exporter`. **Não** rode o executável de dentro da pasta Downloads nem de dentro do ZIP: o programa grava o `.env` e a pasta `out\` ao lado dele.
 2. Mova `skoob-library-exporter.exe` para essa pasta.
 3. Se o Windows bloquear o arquivo, clique com o botão direito nele → **Propriedades** → marque **Desbloquear** → **OK**.
 4. Se aparecer a tela azul **"O Windows protegeu o computador"** ao abrir o programa, clique em **Mais informações** e depois em **Executar assim mesmo**. Isso acontece porque o executável não tem uma assinatura digital paga; é o aviso padrão do Windows para programas baixados da internet.
