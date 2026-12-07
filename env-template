@@ -1,6 +1,13 @@
-EMAIL=email@email.com
-USERID=profile_code_like_7345a1ce0df52513449ba330
-SKOOB_USERNAME=optional_name_filled_automatically
-TOKEN_CLIENT=login_and_paste_jwt_token_here
-PASSWORD=optional_skoob_password
+# Optional. With EMAIL here, the program asks for the password in the terminal
+# when there is no valid token, and never writes what you type.
+# A password written in this line is the only way it reaches the disk.
+EMAIL=your_email@email.com
+PASSWORD=
+
+# OR add tokenClient here
+TOKEN_CLIENT=login_on_browser_and_paste_jwt_token_here
+
+# Automatically filled, no need to change
+USERID=filled_automatically
+SKOOB_USERNAME=filled_automatically
 SKOOB_RETRY_INCOMPLETE_DAYS=7

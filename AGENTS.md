@@ -24,8 +24,9 @@ It is not a web service, it has no database of its own, and it has no build step
 ### File layout
 | File | Role |
 |---|---|
-| `skoob_exporter.py` | The whole program: config checks, Skoob scraping, JSON and CSV generation, CLI menu. |
+| `skoob_exporter.py` | The whole program: language choice, config checks, Skoob login, scraping, JSON and CSV generation, CLI menu. |
 | `configs.py` | Only `logging` configuration and ANSI color codes (`RESET`, `RED`, `GREEN`, `YELLOW`, `BLUE`, `GRAY`). |
+| `texts.py` | Every text the user reads, in `en` and `pt`, plus `LANG`, `t()` and `set_language()`, and the bilingual labels of the language screen. Data only: it imports nothing from the program. |
 | `requirements.txt` | Pinned dependencies. |
 | `env-template` | Model for the environment variables, copied to `.env`. |
 | `install-windows.ps1` | Windows installer for the ZIP download flow: runs from `$PSScriptRoot`, unblocks itself from the browser mark, installs Python 3.9+ with winget (or opens the python.org page) when it is missing, creates the `skoob_export` venv, copies `env-template` to `.env`, installs `requirements.txt`, opens `.env` and runs `skoob_exporter.py`. |
@@ -33,36 +34,37 @@ It is not a web service, it has no database of its own, and it has no build step
 | `build-exe.ps1` | Builds `dist\skoob-library-exporter.exe` with PyInstaller: creates `build\venv`, installs `requirements.txt` plus PyInstaller there, and packs `env-template` with `--add-data`, excluding `playwright`, `greenlet` and `pyee`. PyInstaller does not cross-compile, so the executable is built on Windows only. |
 | `build-msi.ps1` | Wraps `dist\skoob-library-exporter.exe` in `dist\SkoobLibraryExporter-<version>-x64.msi` with `wix build`, building the executable first when it is missing. WiX refuses to run outside Windows, so this also builds on Windows only. |
 | `installer/Product.wxs` | WiX v5 source of the per-user MSI: `%LOCALAPPDATA%\Programs\SkoobLibraryExporter`, the `payload\**` files (just `skoob-library-exporter.exe`) and Start Menu plus Desktop shortcuts to it. No custom actions: the package installs files only. |
-| `.gitignore` | Standard Python template; ignores `.env`, `dist/` and `installer/payload/`. Note: `out/` is **not** listed. |
+| `.gitignore` | Standard Python template; ignores `.env`, `out/`, `dist/` and `installer/payload/`. |
 
 ### Environment variables (`.env`, loaded with `python-dotenv`)
 | Variable | Where it comes from | Required |
 |---|---|---|
-| `EMAIL` | Skoob account e-mail | yes |
+| `EMAIL` | Skoob account e-mail; asked at the prompt when it is missing, then saved to `.env` | yes |
 | `USERID` | profile code, taken from the Skoob profile URL; read from `/api/v1/user/me` on every run and written back to `.env` | no, the API fills it |
 | `SKOOB_USERNAME` | Skoob user name, read from `/api/v1/user/me` on every run and written back to `.env`; not called `USERNAME` because Windows already defines that variable and `load_dotenv()` does not overwrite it | no, the API fills it |
 | `TOKEN_CLIENT` | **JWT** copied from the request headers of an authenticated browser session; written back to `.env` after a password login | yes, unless `EMAIL` + `PASSWORD` can log in |
-| `PASSWORD` | Skoob account password, used for the password login (`/api/v1/user/signin-by-password`) | no, but it is the only automatic way to get a token |
+| `PASSWORD` | Skoob account password, used for the password login (`/api/v1/user/signin-by-password`); optional, and the only way the password reaches the disk | no, the terminal asks for it |
 | `SKOOB_REQUEST_DELAY` | seconds slept between books, to keep Skoob from blocking the requests (default `2`) | no |
 | `SKOOB_RETRY_INCOMPLETE_DAYS` | days before an ISBN-less book is searched again (default `7`, `0` disables the wait) | no |
 | `SKOOB_BROWSER_FALLBACK` | `true` reads the book page in a browser when the API has no ISBN for that book (default `false`) | no |
 | `SKOOB_HEADLESS` | `false` shows the browser window (default `true`) | no |
 
-`check_config_status()` runs first: it creates `out/` if missing, and when `TOKEN_CLIENT` is missing or expired it tries `login_with_password()` (only when `EMAIL` and `PASSWORD` are set: one `POST /api/v1/user/signin-by-password`, no retry, 404 means unknown e-mail, 401 means wrong password). If that does not return a token, `login_required()` logs `critical` lines saying that `EMAIL` + `PASSWORD` or `TOKEN_CLIENT` are mandatory — and how to copy the JWT from DevTools — then exits with code 1. **There is no browser login**: Cloudflare blocks the challenge in a Playwright window, so `SkoobBrowser` is only used by `SKOOB_BROWSER_FALLBACK`. The token returned by the password login is written to `.env` by `save_token_client()`, which rewrites only that line, and kept in memory. `valid_token_client()` only decodes the JWT with `verify_signature=False` and checks the `exp` claim through `token_expiration()`; a token valid on paper may still be rejected by the server — the code comment says so explicitly. Only the expiration date is logged, never the token. Every run then calls `get_profile_from_api()`, which reads `GET /api/v1/user/me` with the token and takes `USERID` from `id`, `user_id`, `userId` or `_id` and `SKOOB_USERNAME` from `username`, `nickname`, `user_name` or `slug` (also nested under `user` or `data`). The API value wins over the one in `.env` — a mismatch logs a warning — and both are saved back with `save_env_value()`. `refresh_output_files()` then rebuilds the output file names, which are computed at import time from `USERID`: `skoob-data-{USERID}-{username}.json`, with the username through `safe_filename_part()` (lowercase, accents removed, anything outside `[a-z0-9._-]` turned into `-`) and left out when the API does not return it.
+`check_config_status()` runs first: it creates `out/` if missing, and when `TOKEN_CLIENT` is missing or expired it tries `login_with_password()` (only when `EMAIL` and `PASSWORD` are set: one `POST /api/v1/user/signin-by-password`, no retry, 404 means unknown e-mail, 401 means wrong password). `login_from_prompt()` then takes over: it prints the privacy notice, asks the e-mail with `ask_email()` (Enter keeps `EMAIL`) and the password with `ask_password()`, which echoes one `*` per character through `msvcrt` on Windows and `termios` on POSIX, falling back to `getpass` when stdin is not a terminal. It retries up to `AUTH_INPUT_ATTEMPTS` times, the e-mail typed is saved by `save_env_value("EMAIL", ...)`, and **the password is only handed to `login_with_password(email, password)` and never written to disk**. When nothing works, `login_required()` logs `critical` lines saying that `EMAIL` (code login) or `TOKEN_CLIENT` are the way in — and how to copy the JWT from DevTools — then exits with code 1. **There is no browser login**: Cloudflare blocks the challenge in a Playwright window, so `SkoobBrowser` is only used by `SKOOB_BROWSER_FALLBACK`. The token returned by the password login is written to `.env` by `save_token_client()`, which rewrites only that line, and kept in memory. `valid_token_client()` only decodes the JWT with `verify_signature=False` and checks the `exp` claim through `token_expiration()`; a token valid on paper may still be rejected by the server — the code comment says so explicitly. Only the expiration date is logged, never the token. Every run then calls `get_profile_from_api()`, which reads `GET /api/v1/user/me` with the token and takes `USERID` from `id`, `user_id`, `userId` or `_id` and `SKOOB_USERNAME` from `username`, `nickname`, `user_name` or `slug` (also nested under `user` or `data`). The API value wins over the one in `.env` — a mismatch logs a warning — and both are saved back with `save_env_value()`. `refresh_output_files()` then rebuilds the output file names, which are computed at import time from `USERID`: `skoob-data-{USERID}-{username}.json`, with the username through `safe_filename_part()` (lowercase, accents removed, anything outside `[a-z0-9._-]` turned into `-`) and left out when the API does not return it.
 
 ### Execution flow
-`python3 skoob_exporter.py` → `check_config_status()` → `main_menu()` (loop with `clear_screen()` and `input()`):
+`python3 skoob_exporter.py` → `choose_language()` (English or pt-BR, stored in `LANG`, screen redrawn like the menu) → `check_config_status()` (which asks the credentials and prints the privacy notice when no token works) → `main_menu()` (loop with `clear_screen()` and `input()`):
 
-- `[1] Check existent Skoob database` → `check_database()` → loads the JSON and runs `is_json_complete()`.
-- `[2] Generate new Skoob local database` → `generate_skoob_json()` → `build_skoob_json()`.
-- `[3] Generate new Goodreads CSV file` → `generate_csv_goodreads()` → `build_goodreads_csv()`.
+- `[1] Check local Skoob database` → `check_database()` → loads the JSON and runs `is_json_complete()`.
+- `[2] Export Skoob library` → `generate_skoob_json()` → `build_skoob_json()`.
+- `[3] Generate Goodreads CSV file to import` → `generate_csv_goodreads()` → `build_goodreads_csv()`.
+- `[4] Export Skoob library and generate Goodreads CSV` → `export_library_and_csv()` → `build_goodreads_csv()`, which builds the JSON first so the shelf is fetched once.
 - `[0] Exit`.
 
 ### Endpoints and scraping
 - Full bookshelf: `GET https://prd-api.skoob.com.br/api/v1/bookshelf` with `limit=15000` (single page), `bookshelf_type=book`, `user_id=USERID`, `filter=all`, `search_type=title`.
 - Book options: `GET https://prd-api.skoob.com.br/api/v1/book/{edition_id}/options` (returns `reading_goal_year`, `format`, `reading_dates`).
 - Logged in user: `GET https://prd-api.skoob.com.br/api/v1/user/me` with the token in `Authorization` returns the profile, including the user code used as `USERID`.
-- Login: `POST https://prd-api.skoob.com.br/api/v1/user/signin-by-password` with `{"email", "password"}` and headers `platform-origin-login: web` plus `Content-Type: application/json` returns `{"token"}` (JWT, ~30 days, the same value the web app stores in the `tokenClient` cookie). It is not behind Cloudflare and has no captcha; 401 is a wrong password, 404 is an unknown e-mail. The web app's passwordless path is `POST /api/v2/user/request-token` with `{"email"}`, which only sends a code by e-mail and therefore needs the browser.
+- Login: `POST https://prd-api.skoob.com.br/api/v1/user/signin-by-password` with `{"email", "password"}` and headers `platform-origin-login: web` plus `Content-Type: application/json` returns `{"token"}` (JWT, ~30 days, the same value the web app stores in the `tokenClient` cookie). It is not behind Cloudflare and has no captcha; 401 is a wrong password, 404 is an unknown e-mail. The web app's passwordless path sends a **login link** by e-mail (`POST /api/v2/user/request-token` with `{"email"}` asks for it); the request that consumes that link is undocumented, so the program does not implement it.
 - ISBN: `GET https://prd-api.skoob.com.br/api/v1/book/{edition_id}` returns `isbn10` and `isbn13` and is **not** behind Cloudflare. The book page (`https://www.skoob.com.br/pt/book/{edition_id}`, regex `ISBN-\d+:\s*([\w]+)`) is only read through Playwright when `SKOOB_BROWSER_FALLBACK=true`, because it is behind Cloudflare and the headless window cannot solve the challenge.
 - `request_url()` centralizes headers (Chrome `User-Agent`, `Authorization: TOKEN_CLIENT`, Skoob `Origin`/`Referer`, `Accept-Language: pt-BR`) and handles `Timeout`/`HTTPError` through `logging`. 200s timeout. `retries=N` retries `403/429/5xx` and timeouts after the `SKOOB_RETRY_DELAYS` backoff (15/30/60/120/300s).
 - The book loop uses `tqdm` and sleeps `SKOOB_REQUEST_DELAY` (plus jitter) after each book. A commented debug counter stops after 5 books.
@@ -85,10 +87,11 @@ It is not a web service, it has no database of its own, and it has no build step
 - `get_isbn_from_api()` returns `None` when the API could not be read and `{}` when the API answered without ISBN. Do not merge the two: only the second means the book has no ISBN on Skoob.
 - `get_book_infos()` returns `{}` when the options request fails, so the loop uses `.get()` for `reading_goal_year`, `format` and `reading_dates`.
 - Books without ISBN are not an error: the run finishes and `is_json_complete()` lists them at the end.
-- A packaged build (`sys.frozen`) changes to its own folder first and, on the first run, writes `.env` from the bundled `env-template` and exits with a message, so `.env` and `out/` always sit next to `skoob-library-exporter.exe` no matter where the shortcut starts it.
+- A packaged build (`sys.frozen`) changes to its own folder first and, on the first run, writes `.env` from the bundled `env-template`; the message is printed after the language choice and the run stops, so `.env` and `out/` always sit next to `skoob-library-exporter.exe` no matter where the shortcut starts it.
 
 ### Code conventions
 - **Everything is written in English**: code, comments, log messages, CLI text and documentation. See rule 2.4.
+- Every text the user reads goes through `t("key", **kwargs)`, defined in `texts.py` with one `en` and one `pt` entry per key; a missing `pt` key falls back to English. New user-facing text means a new key in both languages, never a literal string in `skoob_exporter.py`.
 - Log colors come from `configs.py`, interpolated with `{configs.COLOR}...{configs.RESET}`.
 - The menu UI uses `print` + `input` with emojis (`❌`, `⚠️`) and `"=" * 40` section rules.
 - Small functions, each preceded by a one-line `#` comment stating its purpose; sections separated by `# --- CONSTANTS ---`, `# --- FUNCTIONS ---`, `# --- USER INTERFACE ---`, `# --- MAIN FUNCTION ---`.
@@ -97,6 +100,7 @@ It is not a web service, it has no database of its own, and it has no build step
 ### Known issues / backlog
 - `README.md` and the end of `skoob_exporter.py` carry the same TODO list: solve all TODOs, improvements, bugfixes, and refactor the README and the installation steps (`python3 -m venv reading-tracker` inside the cloned folder, the Playwright install, the `.env` copy).
 - TODO in code: refactor the README and the installation steps, check JWT validity before start (partially done), sync an existing JSON with the site, `started_at` is not being written to the CSV.
+- Passwordless login is the planned replacement for the terminal password: Skoob sends a login link by e-mail, and the request behind that link has to be captured in a browser before it can be automated. The other ideas (OS keyring, early token renewal, `--dry-run`) are listed in the README's "Authentication and privacy" section.
 - There is no linter or CI: anything touching the real endpoints has to be validated with `python3 skoob_exporter.py` and a valid `.env`.
 - The user's e-mail is written into the output JSON — be careful when sharing that file.
 

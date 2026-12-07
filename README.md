@@ -79,21 +79,27 @@ used for them when `SKOOB_BROWSER_FALLBACK=true`. The book pages are behind
 Cloudflare, so that fallback needs a visible window: run with
 `SKOOB_HEADLESS=false` and solve the challenge by hand.
 
-`TOKEN_CLIENT` or `EMAIL` + `PASSWORD` is mandatory. When `TOKEN_CLIENT` is
-missing or expired the script logs in with `EMAIL` + `PASSWORD` against
-`/api/v1/user/signin-by-password` (not behind Cloudflare) and writes the returned
-token to `.env`. If that is not possible it logs a `critical` error saying which
-of the two to fill in `.env` and exits with code 1. Only the expiration date is
-logged, never the token itself.
+Getting in follows three steps, in this order:
+
+1. A `TOKEN_CLIENT` that is still inside its validity is used as it is, nothing
+   is asked.
+2. With `EMAIL` + `PASSWORD` in `.env` the script calls
+   `/api/v1/user/signin-by-password` (not behind Cloudflare) once and writes the
+   returned token to `.env`.
+3. Otherwise it asks for the e-mail (Enter keeps the one from `.env`) and the
+   password in the terminal, printing one `*` per character, then calls the same
+   endpoint. **A password typed there is never written anywhere**: it exists in
+   memory for one request. The e-mail is saved to `.env` for the next run.
+
+Only the expiration date is ever logged: never the token or the password.
 
 The login is not done in a browser window: the Skoob pages are behind Cloudflare
 and a window driven by Playwright cannot pass the challenge. To fill
 `TOKEN_CLIENT` by hand, log in to Skoob in your own browser, open DevTools →
 Network, pick any request to `prd-api.skoob.com.br` and copy the `Authorization`
-header (the JWT). The password stays in plain text in the gitignored `.env`:
-pasting the token and leaving `PASSWORD` out is the safer option. Accounts that
-log in only by the e-mail code have no password to give, so they must paste
-`TOKEN_CLIENT`.
+header (the JWT). The token stays in plain text in the gitignored `.env`. Answering the terminal
+prompts is the safest daily path: the password is used in memory and thrown away,
+and only the token is kept.
 
 `USERID` and `SKOOB_USERNAME` are read from the logged in profile
 (`GET /api/v1/user/me`) on every run and written to `.env`, so a wrong value
@@ -105,7 +111,9 @@ Windows that variable already exists and `python-dotenv` does not overwrite it.
 
 Optional settings:
 - `PASSWORD` - Skoob password, used to log in and get a token when the one in
-  `.env` is missing or expired (default: not set, the browser is used instead).
+  `.env` is missing or expired. Optional: without it the program asks for the
+  password in the terminal. **This is the one place where the password reaches
+  the disk**: a password written here stays in plain text in the file.
 - `SKOOB_REQUEST_DELAY` - seconds slept between books (default `2`), used to
   keep Skoob from blocking the requests.
 - `SKOOB_RETRY_INCOMPLETE_DAYS` - days before a book the API says has no ISBN
@@ -114,6 +122,42 @@ Optional settings:
 - `SKOOB_BROWSER_FALLBACK` - `true` reads the book page in a browser when the
   API has no ISBN for that book (default `false`).
 - `SKOOB_HEADLESS` - `false` shows the browser window (default `true`).
+
+## Language
+The first screen asks for English or Brazilian Portuguese, before anything else,
+redrawing itself like the main menu, and every text and log line of that run uses
+the chosen language. The texts live in `texts.py`. The choice is not stored: the
+next run asks again.
+
+## Authentication and privacy
+The e-mail and the password are only used against `prd-api.skoob.com.br` to obtain
+a session token. The program has no server of its own, no telemetry and no
+analytics: nothing is uploaded and no third party receives anything.
+
+What stays on disk:
+- `.env`: the e-mail and the token. The password **only if you type it into the
+  file yourself**; a password typed at the terminal prompt is not written there.
+- `out/`: the JSON backup and the Goodreads CSV. **They contain your e-mail and
+  your whole shelf**, so treat them as personal data and do not attach them to
+  issues, chat messages or a public repository. Both `out/` and `.env` are
+  ignored by Git.
+- The console log: the expiration date of the token, book titles and the changes
+  in the database. Never the token or the password.
+
+Why answering the terminal is the safe path: the password exists in memory for
+one HTTPS request and is discarded. What survives between runs is the token,
+valid for about 30 days and revocable by logging out of Skoob.
+
+Planned improvements (not implemented):
+- **Passwordless login.** Skoob's web app signs in with a link sent by e-mail.
+  Automating it would mean asking for that link and extracting the token it
+  carries. It is not done because the request behind the link is undocumented,
+  so any implementation would be guesswork until a browser capture of it is
+  available.
+- **Store the token in the OS keyring** (Windows Credential Manager, Secret
+  Service on Linux) instead of a plain text `.env`.
+- **Renew the token before it expires**, not only when a run starts.
+- **A `--dry-run`** that reads the shelf and reports the changes without writing.
 
 ## Run the scraper
 ```
