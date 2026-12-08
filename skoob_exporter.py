@@ -96,6 +96,8 @@ def check_config_status():
         # does not risk locking the account
         if EMAIL and PASSWORD:
             TOKEN_CLIENT = login_with_password()
+            if TOKEN_CLIENT:
+                clear_saved_password()
         # Nothing in the env file worked: the credentials are asked in the
         # terminal, and a password typed there is never written to disk
         if not TOKEN_CLIENT:
@@ -349,6 +351,17 @@ def save_env_value(name, value) -> bool:
 # Saves the token with the name the program reads it from
 def save_token_client(token) -> bool:
     return save_env_value("TOKEN_CLIENT", token)
+
+
+# Deletes a password saved in the env file once the login already returned a token
+def clear_saved_password() -> bool:
+    global PASSWORD
+    if not PASSWORD:
+        return False
+    saved = save_env_value("PASSWORD", "")
+    if saved:
+        PASSWORD = None
+    return saved
 
 
 # Turns any text into a lowercase piece that is safe for a file name
