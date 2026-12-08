@@ -2,7 +2,7 @@
 
 **Português** · [English version](docs/README.en-US.md)
 
-O Skoob Library Exporter é um programa de linha de comando, escrito em Python, que lê a **sua estante do Skoob** e gera dois arquivos na pasta `out/`:
+O Skoob Library Exporter é um programa em Python, com uma página local no navegador, que lê a **sua estante do Skoob** e gera dois arquivos na pasta `out/`:
 
 | Arquivo | Para que serve |
 |---|---|

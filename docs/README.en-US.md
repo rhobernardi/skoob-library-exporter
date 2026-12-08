@@ -2,7 +2,7 @@
 
 [Versão em português](../README.md) · **English**
 
-The Skoob Library Exporter is a command-line program, written in Python, that reads **your Skoob bookshelf** and writes two files into the `out/` folder:
+The Skoob Library Exporter is a Python program with a local page in the browser, that reads **your Skoob bookshelf** and writes two files into the `out/` folder:
 
 | File | What it is for |
 |---|---|

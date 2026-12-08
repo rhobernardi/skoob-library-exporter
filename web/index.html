@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Skoob Library Exporter</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Skoob Library Exporter</h1>
+    <div class="langs">
+      <button type="button" class="lang" data-lang="pt">PT</button>
+      <button type="button" class="lang" data-lang="en">EN</button>
+    </div>
+  </header>
+
+  <main>
+    <p id="banner" class="banner" hidden></p>
+
+    <section id="login" class="card" hidden>
+      <h2 id="login-title"></h2>
+      <p id="login-intro" class="muted"></p>
+
+      <form id="password-form" class="stack">
+        <label for="email" id="email-label"></label>
+        <input id="email" type="email" autocomplete="username" required>
+        <label for="password" id="password-label"></label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <button type="submit" id="password-submit" class="primary"></button>
+      </form>
+
+      <details id="advanced">
+        <summary id="advanced-summary"></summary>
+        <p id="advanced-help" class="muted"></p>
+        <p id="advanced-note" class="muted"></p>
+        <div class="row">
+          <button type="button" id="open-skoob"></button>
+          <button type="button" id="watch-clipboard" hidden></button>
+          <button type="button" id="paste-token"></button>
+        </div>
+        <label for="token" id="token-label"></label>
+        <textarea id="token" rows="4" spellcheck="false"></textarea>
+        <button type="button" id="token-submit" class="primary"></button>
+        <p id="clipboard-status" class="muted"></p>
+      </details>
+    </section>
+
+    <section id="app" hidden>
+      <section class="card">
+        <h2 id="user-line"></h2>
+        <p id="expires-line" class="muted"></p>
+        <div class="actions">
+          <button type="button" id="action-check" data-mode="check"></button>
+          <button type="button" id="action-json" data-mode="json" class="primary"></button>
+          <button type="button" id="action-csv" data-mode="csv"></button>
+          <button type="button" id="action-both" data-mode="both"></button>
+        </div>
+
+        <div id="progress-wrap" hidden>
+          <div class="progress" id="progress"><div id="progress-bar"></div></div>
+          <p id="progress-line" class="muted"></p>
+        </div>
+
+        <p id="job-status" class="status"></p>
+        <ul id="job-result" class="result" hidden></ul>
+      </section>
+
+      <section class="card">
+        <h2 id="files-title"></h2>
+        <ul id="files" class="files"></ul>
+      </section>
+    </section>
+  </main>
+
+  <footer class="bottom">
+    <button type="button" id="quit"></button>
+    <span id="footer-note" class="muted"></span>
+  </footer>
+
+  <script src="/i18n.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -8,9 +8,9 @@ Este documento explica o que o projeto é de verdade, o que ele faz com os seus 
 
 ## O que este projeto é
 
-- Um programa **pessoal, de linha de comando**, mantido por uma pessoa ([Rodrigo Bernardi](https://github.com/rhobernardi)), sem empresa por trás e **sem garantia de funcionamento**.
+- Um programa **pessoal**, com uma página local no navegador, mantido por uma pessoa ([Rodrigo Bernardi](https://github.com/rhobernardi)), sem empresa por trás e **sem garantia de funcionamento**.
 - Um exportador da **sua própria** estante do Skoob, que usa a API do site com a sua conta autenticada.
-- Código aberto, executado **na sua máquina**. Ele não tem servidor, não tem telemetria, não tem analytics e não envia os seus dados para ninguém.
+- Código aberto, executado **na sua máquina**. A página que ele mostra roda em `127.0.0.1`, só neste computador, e não existe servidor na internet: não tem telemetria, não tem analytics e não envia os seus dados para ninguém.
 
 ## O que ele não é
 
@@ -38,8 +38,8 @@ O programa **não** lê a página de cada livro no site: ela está atrás do Clo
 
 - O `.env` fica na sua máquina e está no `.gitignore` do projeto: ele nunca vai para o Git.
 - O e-mail e a senha servem só para pedir um token ao próprio Skoob. Esse token é o que o programa usa para ler a estante e é ele que fica gravado no `.env`.
-- **A senha só chega ao disco se você escrever `PASSWORD` no `.env`.** Sem essa linha, o programa pede a senha no terminal quando o token não vale mais; o que você digita ali existe apenas na memória, durante a requisição, e não é gravado em lugar nenhum. Com essa linha preenchida, o programa a apaga do arquivo assim que o login devolve um token.
-- O token expira em cerca de 30 dias. Renovar significa repetir o login (automático, se houver `PASSWORD`; pelo terminal, se não houver).
+- **A senha só chega ao disco se você escrever `PASSWORD` no `.env`.** Sem essa linha, o programa pede a senha na página local (ou no terminal, com `--terminal`) quando o token não vale mais; o que você digita ali existe apenas na memória, durante a requisição, e não é gravado em lugar nenhum. Com essa linha preenchida, o programa a apaga do arquivo assim que o login devolve um token.
+- O token expira em cerca de 30 dias. Renovar significa repetir o login (automático, se houver `PASSWORD`; pela página, se não houver).
 - Os arquivos de `out/` contêm dados pessoais: o seu ID, o seu e-mail, o seu username do Skoob e o seu histórico de leitura. Não os publique nem os compartilhe sem antes renomear ou editar.
 - Os arquivos CSV servem para importação e não trazem dados pessoais além do nome de identificação.
 

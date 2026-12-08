@@ -19,41 +19,30 @@ python3 skoob_exporter.py
 
 If you would rather not activate the environment, call its Python directly: `./skoob_export/bin/python skoob_exporter.py`.
 
-The first time it asks for the language (see [Language](#language)); after that it opens the menu:
+The program starts a local site and opens a new tab in your default browser. The first time the page asks for the login (the [installation](installation.en-US.md#3-first-run-the-env-and-the-login) shows the two paths); after that, with the login done, it shows the buttons:
 
-```
-========================================
-       SKOOB LIBRARY EXPORTER
-========================================
+- **Check local database**
+- **Export Skoob library (JSON)**
+- **Generate Goodreads CSV**
+- **Export and generate CSV**
 
- User: your-email@example.com
-
- [1] Check local Skoob database
- [2] Export Skoob library
- [3] Generate Goodreads CSV file to import
- [4] Export Skoob library and generate Goodreads CSV
- [0] Exit
-========================================
-Choose an option:
-```
-
-Type the number of the option and press **Enter**. To leave, use option **0**.
+Click the button of the action you want and follow the progress bar. To close everything, use **Quit program**, in the footer of the page. The console window has to stay open, because it is the server of the site. Whoever prefers the old console menu runs `python3 skoob_exporter.py --terminal`.
 
 ## What each option does
 
-- **[1] Check local Skoob database** — compares the JSON you already have with the Skoob shelf and shows how many books are up to date and how many will be fetched, plus a list of the books without an ISBN. It **writes nothing** and downloads no book: it is only a check, useful to know how long the export will take.
-- **[2] Export Skoob library** — exports your shelf to the JSON.
-- **[3] Generate Goodreads CSV file to import** — builds the CSV from the JSON already exported.
-- **[4] Export Skoob library and generate Goodreads CSV** — does both at once. **This is the recommended option on the first run.**
-- **[0] Exit** — closes the program.
+- **Check local database** (option `1` in the terminal) — compares the JSON you already have with the Skoob shelf and shows how many books are up to date, how many will be fetched and how many have no ISBN. It **writes nothing** and downloads no book: it is only a check, useful to know how long the export will take.
+- **Export Skoob library (JSON)** (option `2`) — exports your shelf to the JSON.
+- **Generate Goodreads CSV** (option `3`) — builds the CSV from the JSON already exported.
+- **Export and generate CSV** (option `4`) — does both at once. **This is the recommended action on the first run.**
+- **Quit program** (option `0`) — closes the site and the program.
 
 ## First export, step by step
 
-1. Open the program, as shown above.
-2. Type **`4`** and press **Enter**.
-3. The program shows a progress bar while it fetches each book of your shelf, one by one. It waits about 2 seconds between books so Skoob is not overloaded, so a large shelf can take a few minutes. Leave the window open until it finishes.
-4. At the end it lists what changed compared with the previous backup (books added, updated and removed) and warns if any book was left without an ISBN.
-5. The files are in the `out/` folder — see the next section.
+1. Open the program, as shown above, and sign in on the page.
+2. Click **Export and generate CSV**.
+3. The page shows a progress bar while it fetches each book of your shelf, one by one. It waits about 2 seconds between books so Skoob is not overloaded, so a large shelf can take a few minutes. Leave the page and the console window open until it finishes.
+4. At the end the page says it is finished and the console lists what changed compared with the previous backup (books added, updated and removed), warning when a book was left without an ISBN.
+5. The files show up in the **Files in out/** list, each one with its **Download** button; they live in the `out/` folder — see the next section.
 
 > 📷 **Image:** save the screenshot at `docs/images/windows/en-US/09-exportando.png`
 > <!-- ![Export progress bar](images/windows/en-US/09-exportando.png) -->
@@ -92,23 +81,23 @@ Your credentials stay **only on your machine**, in the `.env` file, in plain tex
 - The `.env` **is sent nowhere**: the program has no server, no telemetry and does not send your data to third parties.
 - The e-mail and password are used in a single place: the login request to Skoob itself, which returns an access token. That token is what the program uses to read your shelf.
 - The `.env` is in the project `.gitignore`, so it never goes to Git.
-- **The password does not have to be in the file.** When there is no valid token, the program asks for the e-mail and password in the terminal, echoing one `*` per character. What you type there exists only in memory, during the request: nothing is written. The file keeps the e-mail and the token.
+- **The password does not have to be in the file.** When there is no valid token, the page asks for the e-mail and the password in the form (in the console menu the password is typed with one `*` per character). What you type exists only in memory, during the request: nothing is written. The file keeps the e-mail and the token.
 - If you write `PASSWORD` in the `.env` yourself, then the password goes to disk in plain text — it is the only path where it reaches the file — and the program empties that line as soon as the login returns a token.
 - If you are not comfortable even typing the password, use the alternative `TOKEN_CLIENT`: you sign in on the website yourself and paste the token of your browser session. The step-by-step instructions are in the [installation](installation.en-US.md#fill-in-the-env).
-- The token expires (about 30 days). When that happens, the program uses the `PASSWORD` from the file if you filled that line in again; otherwise it asks for the password in the terminal and writes the new token.
+- The token expires (about 30 days). When that happens, the program uses the `PASSWORD` from the file if you filled that line in again; otherwise it asks for the password on the page (or in the terminal, with `--terminal`) and writes the new token.
 
 The JSON files in `out/` contain your ID, your e-mail, your Skoob username and your reading data: avoid sharing them before renaming them. The CSV files are meant for importing and contain no personal data besides the identifying name.
 
 ## Language
 
-The first screen asks for the language: **Português (Brasil)**, which is the default (just press Enter), or **English**. Every text and log message uses the chosen language, and the choice is saved in `LANGUAGE` in the `.env`: the next runs start in that language without asking. To change it, edit the `LANGUAGE` line (or clear its value) and run again.
+The page opens in the language saved in `.env`, and the **PT** and **EN** buttons in the corner switch it at any time. When the `.env` has no `LANGUAGE` yet, it starts in **Português (Brasil)**; the choice is saved in the `LANGUAGE` line and the next runs start in that language. Every text and log message uses the chosen language.
 
 ## Configuration (`.env`)
 
 | Variable | Required | What it is |
 |---|---|---|
 | `EMAIL` | yes | e-mail of your Skoob account |
-| `PASSWORD` | no | your password, if you want to keep it in the file; without it the program asks in the terminal. It is the only case where the password reaches the disk, and the line is left empty after the login |
+| `PASSWORD` | no | your password, if you want to keep it in the file; without it the program asks on the page. It is the only case where the password reaches the disk, and the line is left empty after the login |
 | `TOKEN_CLIENT` | yes, when there is no `PASSWORD` | JWT token copied from an authenticated browser session |
 | `USERID` | no | your profile code; read and fixed automatically |
 | `SKOOB_USERNAME` | no | your profile name; read and fixed automatically |
@@ -117,7 +106,7 @@ The first screen asks for the language: **Português (Brasil)**, which is the de
 | `SKOOB_CHECKPOINT_EVERY` | no | books between JSON writes during the export (default `10`; `0` disables) |
 | `LANGUAGE` | no | text language: `en` or `pt`; empty asks on the next run and saves the answer |
 
-Only `EMAIL` has to be filled in by hand: with it, the program asks for the password in the terminal when there is no valid token.
+`EMAIL` is the only line worth filling in by hand: the page already asks and saves the e-mail on the first login, and the console menu uses that line as the suggested value.
 
 ## Common problems
 
@@ -140,7 +129,7 @@ On Windows, no: the `.exe` already carries everything the program needs. On Linu
 No. Only new and incomplete books are fetched; complete ones are kept.
 
 **Does it work over SSH or without a graphical interface?**
-Yes. The program is command-line only and talks to the Skoob API: it opens no browser and needs no window.
+Yes, with `--terminal`: the program runs in the console, opens no browser and talks only to the Skoob API. In the normal mode it serves a page on `127.0.0.1`, which needs a browser on the same machine.
 
 **Can I use someone else's shelf?**
 No. The program exports only the shelf of the account you sign in with.

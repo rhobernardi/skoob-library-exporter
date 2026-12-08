@@ -1137,13 +1137,16 @@ def plan_database():
 # without any request and only the missing ones are fetched again
 # Books are matched by edition id and by ISBN, so a book whose edition changed on
 # the website does not become a second copy of itself
-def build_skoob_json() -> json:
+def build_skoob_json(progress=None) -> json:
     profile, old_by_edition, entries, to_fetch = plan_database()
     if to_fetch:
         logging.info(t("log.getting_infos"))
     fetched = 0
     try:
         for book in tqdm(to_fetch, desc=t("ui.processing_books"), unit=t("ui.unit_book")):
+            # The local site passes a callback to draw its progress bar; the terminal passes nothing
+            if progress:
+                progress(fetched, len(to_fetch), book.get("title") or "")
             fill_book_data(book)
             fetched += 1
             # Paces the requests to keep Skoob from blocking them
@@ -1199,8 +1202,8 @@ def convert_date(timestamp) -> str:
 
 # Gets json data and generate a csv file for goodreads
 # WARNING: If file exists, it's going to be overwriten!
-def build_goodreads_csv():
-    skoob_data = build_skoob_json()
+def build_goodreads_csv(progress=None):
+    skoob_data = build_skoob_json(progress=progress)
     books = skoob_data['books']
 
     logging.info(t("log.generating_csv"))
@@ -1373,16 +1376,31 @@ def export_library_and_csv():
     input(t("ui.press_enter_menu"))
 
 # --- MAIN FUNCTION ---
+# Starts the local site and opens it in a new tab of the default browser
+# The engine is handed over as a module, so the server shares its globals
+def run_web():
+    from server.app import run_server
+    return run_server(sys.modules[__name__])
+
+
+# The menu kept for the terminal, reached with --terminal
+# The language comes first, so every message below it is already translated
+def run_terminal():
+    ensure_language()
+    if ENV_ERROR is not None:
+        print(t("frozen.env_error", err=ENV_ERROR))
+    if ENV_CREATED:
+        print(t("frozen.env_created", path=os.path.abspath(".env")))
+    check_config_status()
+    main_menu()
+
+
 if __name__ == "__main__":
     try:
-        # The language comes first, so every message below it is already translated
-        ensure_language()
-        if ENV_ERROR is not None:
-            print(t("frozen.env_error", err=ENV_ERROR))
-        if ENV_CREATED:
-            print(t("frozen.env_created", path=os.path.abspath(".env")))
-        check_config_status()
-        main_menu()
+        if "--terminal" in sys.argv[1:]:
+            run_terminal()
+        else:
+            run_web()
     finally:
         # A packaged build keeps the console open, so a double click shows the last message
         if getattr(sys, "frozen", False):

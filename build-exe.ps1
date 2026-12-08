@@ -57,6 +57,7 @@ New-Item -ItemType Directory -Path $DistDir -Force | Out-Null
 $Separator = [System.IO.Path]::PathSeparator
 & $VenvPython -m PyInstaller --noconfirm --clean --onefile --console --name "skoob-library-exporter" `
     --add-data "$Root\env-template$Separator." `
+    --add-data "$Root\web$Separator." `
     --exclude-module playwright --exclude-module greenlet --exclude-module pyee `
     --distpath $DistDir --workpath $WorkDir --specpath $BuildDir `
     (Join-Path $Root "skoob_exporter.py")

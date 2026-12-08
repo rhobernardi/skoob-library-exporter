@@ -50,23 +50,12 @@ Pick the section for your system. Complete its whole installation and then the [
 
 1. Double-click `skoob-library-exporter.exe`.
 2. On the first run it **exports nothing yet**: it creates the `.env` configuration file and the `out\` folder next to the executable.
-3. The first screen asks for the language: **Português (Brasil)**, which is the default (just press Enter), or **English**. The answer is saved in `LANGUAGE` in `.env`.
-4. Then it asks how you want to sign in to Skoob:
+3. The program starts a **local site** on your computer and opens a new tab in your **default browser**, at `http://127.0.0.1:...`. Everything happens on that page: language, login and exports. It accepts connections from this machine only and stops answering when you click **Quit program** or close the console window — which has to stay open, because it is the server of the site.
 
-```
-========================================
-       HOW DO YOU WANT TO SIGN IN?
-========================================
+On the page the first choice is the language: **Português (Brasil)**, the default, or **English** (the button sits in the corner and the answer goes to `LANGUAGE` in `.env`). Then comes the login, with two paths:
 
- [1] Skoob e-mail and password
- [2] Another method (advanced)
-
-========================================
-Choose an option:
-```
-
-- **[1] E-mail and password** — the program asks for the e-mail and the password right there. The password goes only to Skoob, over HTTPS: the only thing written to `.env` is the token, and the menu opens next.
-- **[2] Another method (advanced)** — the program opens the Skoob login page in your browser, shows the guide address and the instructions to copy the `tokenClient`, and waits for the value: **on Windows you only have to copy the whole `Cookie` header** (the one with the `tokenClient` inside) and the program picks it up by itself, writes it to `TOKEN_CLIENT` in `.env` and goes on to the menu. It also accepts the token pasted in the prompt, and the bare token works in both cases. If you prefer, press Enter to skip: it closes, and you paste the value into `.env` (the [Fill in the `.env`](#fill-in-the-env) section has the screenshots) and open the program again.
+- **[1] E-mail and password** — fill in the e-mail and the password in the form on the page. The password goes only to Skoob, over HTTPS, straight from your computer; the only thing written to `.env` is the token.
+- **[2] Another method (advanced)** — for anyone who signs in with Google, Facebook, Apple, etc. The **Open the Skoob login page** button takes you to the site; sign in, copy the whole `Cookie` header in DevTools (the one with the `tokenClient` inside) and paste it in the box on the page. **On Windows** the program also reads the clipboard by itself: copy the `Cookie` and click **Watch the clipboard**, and it picks the `tokenClient` up, writes it to `TOKEN_CLIENT` in `.env` and logs in. The token cannot be captured on the redirect to Skoob: the cookie belongs to `skoob.com.br` and the page runs on `127.0.0.1`.
 
 The `.env` sits in the same folder as the `.exe`. In this example:
 
@@ -75,34 +64,18 @@ Desktop\skoob\.env
 ```
 
 > 📷 **Image:** save the screenshot at `docs/images/windows/en-US/05-primeira-execucao.png`
-> <!-- ![First run creating the .env](images/windows/en-US/05-primeira-execucao.png) -->
+> <!-- ![First run: the local page of the program](images/windows/en-US/05-primeira-execucao.png) -->
 
-If you chose the advanced tokenClient method, follow the [Fill in the `.env`](#fill-in-the-env) section and come back to step 4. It is for anyone who signs in to the account with Google, Facebook, Apple, etc., or who does not feel comfortable typing the password outside the official Skoob website.
+If the login on the page does not work for some reason, you can still fill in the `.env` by hand with the [Fill in the `.env`](#fill-in-the-env) section and open the program again — it is also the path for whoever uses the old console menu.
 
 ### 4. Run the program
 
-With the token in `.env`, double-click `skoob-library-exporter.exe`. It validates the configuration, logs in and shows the menu:
+With the login done, double-click `skoob-library-exporter.exe` whenever you want to use the program: the tab of the local site opens and the page shows four buttons — **Check local database**, **Export Skoob library (JSON)**, **Generate Goodreads CSV** and **Export and generate CSV** —, the progress bar of each export and the list of the files already generated, each one with its download button. What each button does is in the [usage guide](usage.en-US.md).
 
-```
-========================================
-       SKOOB LIBRARY EXPORTER
-========================================
-
- User: your-email@example.com
-
- [1] Check local Skoob database
- [2] Export Skoob library
- [3] Generate Goodreads CSV file to import
- [4] Export Skoob library and generate Goodreads CSV
- [0] Exit
-========================================
-Choose an option:
-```
-
-What to do in that menu is in the [usage guide](usage.en-US.md).
+> The console window is the server of the site: keep it open while you use the program. Whoever prefers the old console menu can run `.\skoob-library-exporter.exe --terminal`.
 
 > 📷 **Image:** save the screenshot at `docs/images/windows/en-US/08-menu.png`
-> <!-- ![Program menu](images/windows/en-US/08-menu.png) -->
+> <!-- ![Program menu on the local page](images/windows/en-US/08-menu.png) -->
 
 ---
 
