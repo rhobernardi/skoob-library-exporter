@@ -21,20 +21,18 @@ If you would rather not activate the environment, call its Python directly: `./s
 
 The program starts a local site and opens a new tab in your default browser. The first time the page asks for the login (the [installation](installation.en-US.md#3-first-run-the-env-and-the-login) shows the two paths); after that, with the login done, it shows the buttons:
 
-- **Check local database**
-- **Export Skoob library (JSON)**
-- **Generate Goodreads CSV**
+- **Check exported data**
 - **Export and generate CSV**
 
-Click the button of the action you want and follow the progress bar. To close everything, use **Quit program**, in the footer of the page. The console window has to stay open, because it is the server of the site. Whoever prefers the old console menu runs `python3 skoob_exporter.py --terminal`.
+Click the button of the action you want and follow the progress bar. To close everything, use **Quit**, in the footer of the page. The console window has to stay open, because it is the server of the site. Whoever prefers the old console menu runs `python3 skoob_exporter.py --terminal`.
 
 ## What each option does
 
-- **Check local database** (option `1` in the terminal) — compares the JSON you already have with the Skoob shelf and shows how many books are up to date, how many will be fetched and how many have no ISBN. It **writes nothing** and downloads no book: it is only a check, useful to know how long the export will take.
+- **Check exported data** (option `1` in the terminal, where it appears as *Check local database*) — compares the JSON you already have with the Skoob shelf and shows how many books are up to date, how many will be fetched and how many have no ISBN. It **writes nothing** and downloads no book: it is only a check, useful to know how long the export will take.
 - **Export Skoob library (JSON)** (option `2`) — exports your shelf to the JSON.
 - **Generate Goodreads CSV** (option `3`) — builds the CSV from the JSON already exported.
 - **Export and generate CSV** (option `4`) — does both at once. **This is the recommended action on the first run.**
-- **Quit program** (option `0`) — closes the site and the program.
+- **Quit** (option `0` in the terminal) — closes the site and the program, and tries to close the browser tab.
 
 ## First export, step by step
 
@@ -42,7 +40,7 @@ Click the button of the action you want and follow the progress bar. To close ev
 2. Click **Export and generate CSV**.
 3. The page shows a progress bar while it fetches each book of your shelf, one by one. It waits about 2 seconds between books so Skoob is not overloaded, so a large shelf can take a few minutes. Leave the page and the console window open until it finishes.
 4. At the end the page says it is finished and the console lists what changed compared with the previous backup (books added, updated and removed), warning when a book was left without an ISBN.
-5. The files show up in the **Files in out/** list, each one with its **Download** button; they live in the `out/` folder — see the next section.
+5. The files show up in the **Generated files:** list, each one with its **Download** button; they live in the `out/` folder — see the next section.
 
 > 📷 **Image:** save the screenshot at `docs/images/windows/en-US/09-exportando.png`
 > <!-- ![Export progress bar](images/windows/en-US/09-exportando.png) -->

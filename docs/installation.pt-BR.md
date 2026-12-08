@@ -50,7 +50,7 @@ Escolha a seção do seu sistema. Faça a instalação inteira dela e depois a s
 
 1. Dê um duplo clique em `skoob-library-exporter.exe`.
 2. Na primeira execução ele **não exporta nada ainda**: cria o arquivo de configuração `.env` e a pasta `out\` ao lado do executável.
-3. O programa sobe um **site local** no seu computador e abre uma aba nova no seu **navegador padrão**, em `http://127.0.0.1:...`. Tudo acontece nessa página: idioma, login e exportações. Ela só aceita conexões desta máquina e para de responder quando você clica em **Sair do programa** ou fecha a janela do console — que precisa ficar aberta, porque é ela que serve o site.
+3. O programa sobe um **site local** no seu computador e abre uma aba nova no seu **navegador padrão**, em `http://127.0.0.1:...`. Tudo acontece nessa página: idioma, login e exportações. Ela só aceita conexões desta máquina e para de responder quando você clica em **Sair** ou fecha a janela do console — que precisa ficar aberta, porque é ela que serve o site.
 
 Na página, a primeira escolha é o idioma: **Português (Brasil)**, o padrão, ou **English** (o botão fica no canto da tela e a escolha vai para `LANGUAGE` no `.env`). Depois vem o login, com dois caminhos:
 

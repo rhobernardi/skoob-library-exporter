@@ -77,9 +77,9 @@ It is not a hosted web service: the page lives on loopback and only while the pr
 - The page can never capture the `tokenClient` by itself: the cookie belongs to `skoob.com.br` and the page runs on `127.0.0.1`. The copy is always made by the user (pasted in the box, through `navigator.clipboard`, or by the Windows clipboard watch that `read_clipboard_text()` already does). No document may promise an automatic capture on the redirect.
 - A POST whose `Origin` is not the server itself is refused with 403, every response is `no-store`, and the JSON bodies are capped at `MAX_REQUEST_BYTES`.
 - The login card has two tabs: `E-mail e senha` (`login.tabPassword`, the password form) and `Outro método` (`login.tabToken`, the Cookie box, the clipboard buttons and the note about the cookie). `showTab()` in `web/app.js` shows only the chosen panel. A new text goes to `web/i18n.js` in both languages.
-- After the login the page shows two buttons only: `Verificar dados` (`check`) and `Exportar e gerar CSV` (`both`). `POST /api/export` still accepts `json` and `csv`, but no button sends them.
+- After the login the page shows two buttons only: `Verificar dados exportados` (`check`) and `Exportar e gerar CSV` (`both`). `POST /api/export` still accepts `json` and `csv`, but no button sends them. The progress bar of a finished check stays at 100% with no text and no animation.
 - The page is one column at 640 px and below; the title uses `clamp()`, so it grows with the window without a media query.
-- `POST /api/shutdown` sets `engine.CLOSED_FROM_PAGE`, so a packaged build closes the console at once after `Sair do programa`; any other end of the run still waits for a key in `wait_before_closing()`.
+- `POST /api/shutdown` sets `engine.CLOSED_FROM_PAGE`, so a packaged build closes the console at once after `Sair`; any other end of the run still waits for a key in `wait_before_closing()`. The page also calls `window.close()` after the shutdown; a browser may refuse to close a tab it did not open from a link, so the footer then says the program has closed.
 - `web/app.js` re-reads `/api/session` every `FILES_REFRESH_MS` (10 s) while the page is open, so the `out/` list follows a file that the export keeps rewriting through its checkpoints. The timer stops when the server answers `network`.
 
 ### Endpoints and scraping

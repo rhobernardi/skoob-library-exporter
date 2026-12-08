@@ -115,9 +115,13 @@ function renderSession() {
   if (!logged) {
     return;
   }
-  el("user-line").textContent = session.username
-    ? t("app.hello", { name: session.username })
-    : t("app.helloNoName", { email: session.email || "" });
+  const userLine = el("user-line");
+  const user = session.username || session.email || "";
+  userLine.textContent = "";
+  userLine.append(t("app.hello"), " ");
+  const tag = document.createElement("em");
+  tag.textContent = user.startsWith("@") ? user : `@${user}`;
+  userLine.append(tag);
   el("expires-line").textContent = session.expires
     ? t("app.expires", { date: new Date(session.expires).toLocaleString() })
     : "";
@@ -172,16 +176,17 @@ function renderJob(job) {
     const total = job.total || 0;
     const percent = total ? Math.round((job.done / total) * 100) : 0;
     bar.style.width = job.mode === "check" ? "100%" : `${percent}%`;
-    el("progress").classList.toggle("waiting", job.mode === "check");
     line.textContent = job.mode === "check"
-      ? t("job.checking")
+      ? ""
       : (total ? t("job.book", { done: job.done, total, book: job.book || "" }) : t("job.starting"));
     status.textContent = t("job.running");
     return;
   }
   wrap.hidden = (job.state !== "done" || !job.result);
   if (job.state === "done" && job.result) {
+    // The bar stops where it is: a finished check must not look like it is still reading
     bar.style.width = "100%";
+    line.textContent = "";
     const rows = [
       ["result.shelf", job.result.shelf],
       ["result.indatabase", job.result.in_database],
@@ -338,9 +343,12 @@ async function chooseLanguage(language) {
 
 // Stops the local server; the page stops answering right after this
 async function quit() {
-  el("footer-note").textContent = t("job.done");
+  el("footer-note").textContent = t("footer.closed");
   await api("/api/shutdown", {});
   document.body.classList.add("closed");
+  // The browser may refuse to close a tab it did not open from a link, so the footer
+  // note tells the user to close it by hand when window.close() does nothing
+  window.close();
 }
 
 // Starts one action per button, both on the menu cards

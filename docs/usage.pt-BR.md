@@ -21,20 +21,18 @@ Se você não quiser ativar o ambiente, chame o Python dele direto: `./skoob_exp
 
 O programa sobe um site local e abre uma aba nova no seu navegador padrão. Na primeira vez a página pede o login (a [instalação](installation.pt-BR.md#3-primeira-execução-o-env-e-o-login) mostra os dois caminhos); depois, com o login feito, ela mostra os botões:
 
-- **Conferir banco local**
-- **Exportar biblioteca Skoob (JSON)**
-- **Gerar CSV do Goodreads**
-- **Exportar e gerar o CSV**
+- **Verificar dados exportados**
+- **Exportar e gerar CSV**
 
-Clique no botão da ação que você quer e acompanhe a barra de progresso. Para fechar tudo, use **Sair do programa**, no rodapé da página. A janela do console precisa continuar aberta, porque é ela que serve o site. Quem preferir o menu antigo do console roda `python3 skoob_exporter.py --terminal`.
+Clique no botão da ação que você quer e acompanhe a barra de progresso. Para fechar tudo, use **Sair**, no rodapé da página. A janela do console precisa continuar aberta, porque é ela que serve o site. Quem preferir o menu antigo do console roda `python3 skoob_exporter.py --terminal`.
 
 ## O que cada opção faz
 
-- **Conferir banco local** (opção `1` no terminal) — compara o JSON que você já tem com a estante no Skoob e mostra quantos livros estão em dia, quantos serão buscados e quantos estão sem ISBN. **Não grava nada** e não baixa livro nenhum: é só uma conferência, útil para saber quanto tempo a exportação vai levar.
+- **Verificar dados exportados** (opção `1` no terminal, onde aparece como *Conferir banco local*) — compara o JSON que você já tem com a estante no Skoob e mostra quantos livros estão em dia, quantos serão buscados e quantos estão sem ISBN. **Não grava nada** e não baixa livro nenhum: é só uma conferência, útil para saber quanto tempo a exportação vai levar.
 - **Exportar biblioteca Skoob (JSON)** (opção `2`) — exporta a sua estante para o JSON.
 - **Gerar CSV do Goodreads** (opção `3`) — gera o CSV a partir do JSON já exportado.
 - **Exportar e gerar o CSV** (opção `4`) — faz as duas coisas de uma vez. **É a ação recomendada na primeira execução.**
-- **Sair do programa** (opção `0`) — fecha o site e o programa.
+- **Sair** (opção `0` no terminal) — fecha o site e o programa, e tenta fechar a aba do navegador.
 
 ## Primeira exportação, passo a passo
 
@@ -42,7 +40,7 @@ Clique no botão da ação que você quer e acompanhe a barra de progresso. Para
 2. Clique em **Exportar e gerar o CSV**.
 3. A página mostra uma barra de progresso enquanto busca cada livro da sua estante, um por um. Ele espera cerca de 2 segundos entre um livro e outro para não sobrecarregar o Skoob, então uma estante grande pode levar alguns minutos. Deixe a página e a janela do console abertas até o fim.
 4. No fim, a página avisa que terminou e o console lista o que mudou em relação ao backup anterior (livros adicionados, alterados e removidos), avisando se algum livro ficou sem ISBN.
-5. Os arquivos aparecem na lista **Arquivos em out/**, cada um com o botão **Baixar**; eles ficam na pasta `out/` — veja a seção seguinte.
+5. Os arquivos aparecem na lista **Arquivos gerados:**, cada um com o botão **Baixar**; eles ficam na pasta `out/` — veja a seção seguinte.
 
 > 📷 **Imagem:** salve o print em `docs/images/windows/pt-BR/09-exportando.png`
 > <!-- ![Barra de progresso da exportação](images/windows/pt-BR/09-exportando.png) -->
