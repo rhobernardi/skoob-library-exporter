@@ -34,8 +34,9 @@ body {
 
 .top h1 {
   margin: 0;
-  font-size: 1.15rem;
-  letter-spacing: .01em;
+  font-size: clamp(1.55rem, 4.5vw, 2.25rem);
+  line-height: 1.15;
+  letter-spacing: -.01em;
 }
 
 .langs {
@@ -80,7 +81,7 @@ main {
 .stack {
   display: grid;
   gap: 6px;
-  margin: 16px 0 20px;
+  margin: 0;
 }
 
 label {
@@ -146,18 +147,41 @@ button.primary:hover {
   color: var(--accent);
 }
 
-details {
-  border-top: 1px solid var(--line);
-  padding-top: 14px;
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-top: 16px;
+  border-bottom: 1px solid var(--line);
 }
 
-summary {
-  cursor: pointer;
-  font-weight: 600;
+.tab {
+  margin-bottom: -1px;
+  padding: 10px 14px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--muted);
   font-size: .95rem;
 }
 
-details > * + * {
+.tab:hover {
+  color: var(--text);
+  border-color: transparent;
+}
+
+.tab.active {
+  border-color: var(--line);
+  background: var(--card);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.panel {
+  padding-top: 16px;
+}
+
+.panel > * + * {
   margin-top: 10px;
 }
 
@@ -224,6 +248,10 @@ details > * + * {
   gap: 8px;
 }
 
+.files li span {
+  overflow-wrap: anywhere;
+}
+
 .files li {
   display: flex;
   flex-wrap: wrap;
@@ -264,14 +292,50 @@ body.closed button {
   pointer-events: none;
 }
 
+/* Narrow screens: one column, bigger touch targets, no sideways scroll */
+@media (max-width: 640px) {
+  body {
+    padding: 0 12px 32px;
+  }
+
+  main {
+    gap: 12px;
+  }
+
+  .card {
+    padding: 16px;
+  }
+
+  button {
+    padding: 11px 14px;
+  }
+
+  .tab {
+    flex: 1;
+    padding: 11px 8px;
+    font-size: .9rem;
+  }
+
+  .row button {
+    flex: 1 1 100%;
+  }
+
+  .files li {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
 @media (max-width: 520px) {
   .top {
     flex-direction: column;
     align-items: flex-start;
+    padding: 16px 0 10px;
   }
 
   .bottom {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
+    margin-top: 20px;
   }
 }

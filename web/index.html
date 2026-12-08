@@ -22,16 +22,22 @@
       <h2 id="login-title"></h2>
       <p id="login-intro" class="muted"></p>
 
-      <form id="password-form" class="stack">
-        <label for="email" id="email-label"></label>
-        <input id="email" type="email" autocomplete="username" required>
-        <label for="password" id="password-label"></label>
-        <input id="password" type="password" autocomplete="current-password" required>
-        <button type="submit" id="password-submit" class="primary"></button>
-      </form>
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab active" id="tab-password" data-tab="password" role="tab" aria-selected="true"></button>
+        <button type="button" class="tab" id="tab-token" data-tab="token" role="tab" aria-selected="false"></button>
+      </div>
 
-      <details id="advanced">
-        <summary id="advanced-summary"></summary>
+      <div id="panel-password" class="panel" role="tabpanel">
+        <form id="password-form" class="stack">
+          <label for="email" id="email-label"></label>
+          <input id="email" type="email" autocomplete="username" required>
+          <label for="password" id="password-label"></label>
+          <input id="password" type="password" autocomplete="current-password" required>
+          <button type="submit" id="password-submit" class="primary"></button>
+        </form>
+      </div>
+
+      <div id="panel-token" class="panel" role="tabpanel" hidden>
         <p id="advanced-help" class="muted"></p>
         <p id="advanced-note" class="muted"></p>
         <div class="row">
@@ -43,7 +49,7 @@
         <textarea id="token" rows="4" spellcheck="false"></textarea>
         <button type="button" id="token-submit" class="primary"></button>
         <p id="clipboard-status" class="muted"></p>
-      </details>
+      </div>
     </section>
 
     <section id="app" hidden>
@@ -52,9 +58,7 @@
         <p id="expires-line" class="muted"></p>
         <div class="actions">
           <button type="button" id="action-check" data-mode="check"></button>
-          <button type="button" id="action-json" data-mode="json" class="primary"></button>
-          <button type="button" id="action-csv" data-mode="csv"></button>
-          <button type="button" id="action-both" data-mode="both"></button>
+          <button type="button" id="action-both" data-mode="both" class="primary"></button>
         </div>
 
         <div id="progress-wrap" hidden>

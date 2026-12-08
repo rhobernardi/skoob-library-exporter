@@ -69,7 +69,8 @@ function applyStatic() {
   el("email-label").textContent = t("login.email");
   el("password-label").textContent = t("login.password");
   el("password-submit").textContent = t("login.enter");
-  el("advanced-summary").textContent = t("login.advanced");
+  el("tab-password").textContent = t("login.tabPassword");
+  el("tab-token").textContent = t("login.tabToken");
   el("advanced-help").textContent = t("login.advancedHelp");
   el("advanced-note").textContent = t("login.noAuto");
   el("open-skoob").textContent = t("login.openSkoob");
@@ -78,14 +79,23 @@ function applyStatic() {
   el("token-label").textContent = t("login.tokenLabel");
   el("token-submit").textContent = t("login.useToken");
   el("action-check").textContent = t("action.check");
-  el("action-json").textContent = t("action.json");
-  el("action-csv").textContent = t("action.csv");
   el("action-both").textContent = t("action.both");
   el("files-title").textContent = t("files.title");
   el("quit").textContent = t("footer.quit");
   el("footer-note").textContent = t("footer.note");
   renderSession();
   renderJob(state.job);
+}
+
+// Shows one login panel and hides the other, so the card keeps only what matters now
+function showTab(name) {
+  document.querySelectorAll(".tab").forEach((button) => {
+    const active = button.dataset.tab === name;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  el("panel-password").hidden = name !== "password";
+  el("panel-token").hidden = name !== "token";
 }
 
 // Formats a size in bytes as the kilobytes the page shows
@@ -354,6 +364,9 @@ async function boot() {
 
   document.querySelectorAll(".lang").forEach((button) => {
     button.addEventListener("click", () => chooseLanguage(button.dataset.lang));
+  });
+  document.querySelectorAll(".tab").forEach((button) => {
+    button.addEventListener("click", () => showTab(button.dataset.tab));
   });
   el("password-form").addEventListener("submit", submitPassword);
   el("token-submit").addEventListener("click", submitToken);

@@ -351,6 +351,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(app.start_export(body.get("mode")))
             if path == "/api/shutdown":
                 self.send_json({"ok": True})
+                # The user said goodbye on the page: no key press is needed to close the console
+                app.engine.CLOSED_FROM_PAGE = True
                 threading.Thread(target=self.server.shutdown, daemon=True).start()
                 return
             return self.send_json({"ok": False, "error": "not_found"}, 404)

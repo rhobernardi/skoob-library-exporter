@@ -18,6 +18,11 @@ from dotenv import load_dotenv
 from datetime import datetime, timedelta, timezone
 from texts import t, set_language, LANGUAGE_OPTIONS, LANGUAGE_PROMPT
 
+# Set by the page when the user clicks "Quit program": a packaged build then closes
+# the console at once, because the page already answered the only question left
+CLOSED_FROM_PAGE = False
+
+
 # Keeps the console window open when the packaged executable is started by a double click
 def wait_before_closing():
     try:
@@ -1418,8 +1423,9 @@ if __name__ == "__main__":
         else:
             run_web()
     finally:
-        # A packaged build keeps the console open, so a double click shows the last message
-        if getattr(sys, "frozen", False):
+        # A packaged build keeps the console open, so a double click shows the last message;
+        # a quit made on the page already said everything, so the window closes there
+        if getattr(sys, "frozen", False) and not CLOSED_FROM_PAGE:
             wait_before_closing()
 
 
