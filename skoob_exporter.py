@@ -84,13 +84,21 @@ def login_required(reason):
     exit(1)
 
 
+# Creates the folder of an output file before a write and does not touch the files
+# already there. The page never passes by check_config_status(), so a checkpoint
+# can reach a folder that does not exist yet
+def ensure_folder(folder):
+    if not folder or os.path.isdir(folder):
+        return
+    logging.warning(t("log.creating_out_folder", folder=folder))
+    os.makedirs(folder, exist_ok=True)
+
+
 # Initial checks
 def check_config_status():
     global TOKEN_CLIENT, USERID, SKOOB_USERNAME, EMAIL
     logging.debug(t("log.checking_configs"))
-    if not os.path.exists(OUT_FOLDER):
-        logging.warning(t("log.creating_out_folder", folder=OUT_FOLDER))
-        os.makedirs(OUT_FOLDER)
+    ensure_folder(OUT_FOLDER)
     if not (TOKEN_CLIENT and valid_token_client(TOKEN_CLIENT)):
         if TOKEN_CLIENT:
             logging.warning(t("log.token_expired"))
@@ -202,6 +210,7 @@ def load_json_file(filename) -> json:
 # every later run, because load_json_file() exits when it cannot parse one
 def save_json_file(filename, data):
     temp_file = f"{filename}.tmp"
+    ensure_folder(os.path.dirname(filename))
     try:
         with open(temp_file, "w", encoding="utf-8") as f:
             logging.info(t("log.saving_file", file=f"{configs.GREEN}{filename}{configs.RESET}"))
@@ -1240,6 +1249,7 @@ def build_goodreads_csv(progress=None):
             }
         )
 
+    ensure_folder(os.path.dirname(GOODREADS_CSV_FILE))
     logging.info(t("log.saving_file", file=f"{configs.GREEN}{GOODREADS_CSV_FILE}{configs.RESET}"))
     with open(GOODREADS_CSV_FILE, mode="w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=headers)
