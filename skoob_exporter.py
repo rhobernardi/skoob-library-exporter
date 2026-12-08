@@ -4,6 +4,7 @@ import csv
 import sys
 import shutil
 import jwt
+import webbrowser
 import json
 import time
 import atexit
@@ -26,19 +27,19 @@ def wait_before_closing():
 
 
 # A packaged build changes to its own folder first, so .env and out/ sit next to skoob-library-exporter.exe
-# The first run writes .env from the bundled env-template; the message is only
-# printed later, after the language is chosen, so it is not a half translated screen
-PACKAGED_FIRST_RUN = False
-PACKAGED_ENV_ERROR = None
+# The env file is created here, without credentials, so the login has somewhere
+# to write; the notices are only printed later, after the language is chosen
+ENV_CREATED = False
+ENV_ERROR = None
 if getattr(sys, "frozen", False):
     os.chdir(os.path.dirname(os.path.abspath(sys.executable)))
     if not os.path.exists(".env"):
         template = os.path.join(getattr(sys, "_MEIPASS", os.getcwd()), "env-template")
         try:
             shutil.copyfile(template, ".env")
-            PACKAGED_FIRST_RUN = True
+            ENV_CREATED = True
         except OSError as err:
-            PACKAGED_ENV_ERROR = err
+            ENV_ERROR = err
 
 load_dotenv()
 
@@ -55,6 +56,7 @@ SKOOB_JSON_DATA_FILE = f"{OUT_FOLDER}/skoob-data-{USERID}.json"
 GOODREADS_CSV_FILE = f"{OUT_FOLDER}/goodreads-library-{USERID}.csv"
 
 SKOOB_HOME_URL = "https://www.skoob.com.br/pt/"
+SKOOB_LOGIN_URL = "https://www.skoob.com.br/pt/login"
 SKOOB_BOOK_URL = "https://www.skoob.com.br/pt/book/{bookid}"
 SKOOB_API_URL = "https://prd-api.skoob.com.br"
 SKOOB_BROWSER_PROFILE = ".skoob-browser"
@@ -68,6 +70,8 @@ SKOOB_API_RETRIES = 2
 SKOOB_RETRY_DELAYS = (15, 30, 60, 120, 300)
 SKOOB_RETRY_STATUS = (403, 429, 500, 502, 503, 504)
 AUTH_INPUT_ATTEMPTS = 3
+CLIPBOARD_POLL_SECONDS = 0.5
+CLIPBOARD_WAIT_SECONDS = 120
 
 
 # --- FUNCTIONS ---
@@ -101,8 +105,15 @@ def check_config_status():
         # Nothing in the env file worked: the credentials are asked in the
         # terminal, and a password typed there is never written to disk
         if not TOKEN_CLIENT:
-            logging.warning(t("log.asking_credentials"))
-            TOKEN_CLIENT = login_from_prompt()
+            # A token copied from the browser is a valid choice: the guide says how
+            # to take it, so the run stops before asking for the password
+            if choose_login_method() == "token":
+                TOKEN_CLIENT = ask_token_client()
+                if not TOKEN_CLIENT:
+                    exit(0)
+            else:
+                logging.warning(t("log.asking_credentials"))
+                TOKEN_CLIENT = login_from_prompt()
         if not TOKEN_CLIENT:
             login_required(t("auth.login_failed_all"))
         save_token_client(TOKEN_CLIENT)
@@ -567,6 +578,168 @@ def print_credentials_notice():
     print(f"  {t('auth.privacy_line_3')}")
     print(f"  {t('auth.privacy_line_4')}")
     print()
+
+
+# Asks whether the login uses the account password or a token copied by hand
+# Both end in the same token in .env; only the password path asks for the password
+def choose_login_method():
+    while True:
+        clear_screen()
+        print("=" * 40)
+        print(f"       {t('auth.method_title')}")
+        print("=" * 40)
+        print()
+        print(t("auth.method_password"))
+        print(t("auth.method_token"))
+        print()
+        print("=" * 40)
+        answer = input(t("auth.method_prompt")).strip().lower()
+        if answer in ("", "1", "email", "e-mail", "senha", "password"):
+            return "password"
+        if answer in ("2", "token", "tokenclient"):
+            return "token"
+        print(t("auth.method_invalid"))
+
+
+# Points to the guide section that explains how to copy the tokenClient
+# The token goes into the same .env the login would write, so the next run just reads it
+def print_token_instructions():
+    path = os.path.abspath(".env")
+    print()
+    print(f"  {configs.GREEN}{t('auth.token_help_title')}{configs.RESET}")
+    print(f"  {t('auth.token_help_1', url=t('auth.token_docs_url'))}")
+    print(f"  {t('auth.token_help_2')}")
+    print(f"  {t('auth.token_help_3')}")
+    print(f"  {t('auth.token_help_path', path=path)}")
+    print()
+
+
+# Opens the Skoob login page in the browser the user already has, so the session is
+# ready for the copy; the program never reads cookies and never drives the browser
+def open_skoob_login() -> bool:
+    try:
+        return webbrowser.open(SKOOB_LOGIN_URL)
+    except (OSError, webbrowser.Error):
+        return False
+
+
+# Keeps only the token when a whole Cookie header (or a "tokenClient=..." piece) is
+# pasted, so the value does not have to be cut out by hand before pasting it
+# The stripped quotes at the end also accept values copied with quotes around them
+def extract_token_client(pasted: str) -> str:
+    match = re.search(r"tokenClient\s*=\s*\"?([^;\"\s]+)", pasted)
+    if match:
+        return match.group(1).strip()
+    return pasted.strip().strip("\"'")
+
+
+# Reads the clipboard as plain text through ctypes, so no extra dependency is needed
+# Only Windows has this reader; every other system keeps the manual paste
+# The clipboard is a copy made by the user, so no cookie is read from the browser
+def read_clipboard_text() -> str:
+    if os.name != "nt":
+        return ""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        user32 = ctypes.windll.user32
+        kernel32 = ctypes.windll.kernel32
+        CF_UNICODETEXT = 13
+        user32.GetClipboardData.argtypes = [wintypes.UINT]
+        user32.GetClipboardData.restype = wintypes.HANDLE
+        kernel32.GlobalLock.argtypes = [wintypes.HANDLE]
+        kernel32.GlobalLock.restype = wintypes.LPVOID
+        kernel32.GlobalUnlock.argtypes = [wintypes.HANDLE]
+        if not user32.OpenClipboard(None):
+            return ""
+        try:
+            handle = user32.GetClipboardData(CF_UNICODETEXT)
+            if not handle:
+                return ""
+            pointer = kernel32.GlobalLock(handle)
+            if not pointer:
+                return ""
+            try:
+                return ctypes.wstring_at(pointer)
+            finally:
+                kernel32.GlobalUnlock(handle)
+        finally:
+            user32.CloseClipboard()
+    except (OSError, AttributeError, ValueError):
+        return ""
+
+
+# On Windows, Enter in the console stops the clipboard wait and goes back to the
+# manual paste, so the user is never stuck in front of a clipboard that never fills
+# No other system reaches this check, and piped input has no keyboard to read
+def clipboard_wait_skipped() -> bool:
+    if os.name != "nt" or not sys.stdin.isatty():
+        return False
+    try:
+        import msvcrt
+        while msvcrt.kbhit():
+            if msvcrt.getwch() in ("\r", "\n"):
+                return True
+    except (OSError, ImportError):
+        return False
+    return False
+
+
+# Watches the clipboard until it holds a tokenClient that is still valid
+# The whole Cookie header and the bare token are both accepted, because the
+# extraction is the same one used by the pasted value
+# An expired token is announced once and the wait goes on, so the user can copy again
+# without the program filling the screen with the same error
+def wait_for_clipboard_token() -> str:
+    print(f"  {t('auth.token_clipboard_waiting', seconds=CLIPBOARD_WAIT_SECONDS)}")
+    print()
+    deadline = time.monotonic() + CLIPBOARD_WAIT_SECONDS
+    last_seen = None
+    while time.monotonic() < deadline:
+        copied = read_clipboard_text()
+        if copied and copied != last_seen:
+            last_seen = copied
+            token = extract_token_client(copied)
+            if is_token_active(token):
+                return token
+            if "tokenClient" in copied:
+                print(f"  {t('auth.token_clipboard_expired')}")
+        if clipboard_wait_skipped():
+            return None
+        time.sleep(CLIPBOARD_POLL_SECONDS)
+    return None
+
+
+# Shows the guide, opens the login page and accepts the token
+# On Windows the copied Cookie is picked up from the clipboard by itself; when that
+# does not happen, the token is pasted here
+# An empty answer keeps the old behavior: print the instructions and exit, so the
+# user pastes TOKEN_CLIENT into .env by hand and runs the program again
+def ask_token_client() -> str:
+    print_token_instructions()
+    if open_skoob_login():
+        print(f"  {t('auth.token_login_opened')}")
+    else:
+        print(f"  {t('auth.token_login_manual', url=SKOOB_LOGIN_URL)}")
+    print()
+    if os.name == "nt":
+        token = wait_for_clipboard_token()
+        if token:
+            print(f"  {t('auth.token_clipboard_found')}")
+            print(f"  {t('auth.token_accepted')}")
+            return token
+        print(f"  {t('auth.token_clipboard_timeout')}")
+        print()
+    for attempt in range(1, AUTH_INPUT_ATTEMPTS + 1):
+        pasted = input(t("auth.token_prompt")).strip()
+        if not pasted:
+            return None
+        token = extract_token_client(pasted)
+        if valid_token_client(token):
+            print(t("auth.token_accepted"))
+            return token
+        print(t("auth.token_invalid"))
+    return None
 
 
 # Asks the credentials in the terminal until the login returns a token
@@ -1204,13 +1377,10 @@ if __name__ == "__main__":
     try:
         # The language comes first, so every message below it is already translated
         ensure_language()
-        if PACKAGED_ENV_ERROR is not None:
-            print(t("frozen.env_error", err=PACKAGED_ENV_ERROR))
-            exit(1)
-        if PACKAGED_FIRST_RUN:
-            print(t("frozen.env_created"))
-            print(t("frozen.env_fill"))
-            exit(0)
+        if ENV_ERROR is not None:
+            print(t("frozen.env_error", err=ENV_ERROR))
+        if ENV_CREATED:
+            print(t("frozen.env_created", path=os.path.abspath(".env")))
         check_config_status()
         main_menu()
     finally:

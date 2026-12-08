@@ -21,10 +21,9 @@ Pick the section for your system. Complete its whole installation and then the [
 
 ### 1. Download the program
 
-1. Open the repository on GitHub: <https://github.com/rhobernardi/skoob-library-exporter>
-2. Click the **Releases** tab on the right column — or go straight to <https://github.com/rhobernardi/skoob-library-exporter/releases>.
-3. In the latest release, open the **Assets** section (the file list).
-4. Download `skoob-library-exporter.exe`.
+1. Click the **Releases** tab on the right column — or go straight to <https://github.com/rhobernardi/skoob-library-exporter/releases>.
+2. In the latest release, open the **Assets** section (the file list).
+3. Download `skoob-library-exporter.exe`.
 
 > 📷 **Image:** save the screenshot at `docs/images/windows/en-US/01-releases.png`
 > <!-- ![GitHub Releases tab](images/windows/en-US/01-releases.png) -->
@@ -36,8 +35,8 @@ Pick the section for your system. Complete its whole installation and then the [
 
 ### 2. Put the program in a folder
 
-1. Create a folder of your own for the program, for example `Desktop\skoob`. **Do not** run the executable from inside the Downloads folder or from inside the ZIP: the program writes `.env` and the `out\` folder next to itself.
-2. Move `skoob-library-exporter.exe` into that folder.
+1. Create a folder of your own for the program, for example `Desktop\skoob`. **Do not** run the executable from inside the Downloads folder, or from inside the ZIP if you are still inside it: the program writes `.env` and the `out\` folder next to itself.
+2. Move `skoob-library-exporter.exe` into the `Desktop\skoob` folder you just created.
 3. If Windows blocks the file, right-click it → **Properties** → tick **Unblock** → **OK**.
 4. If the blue **"Windows protected your PC"** screen appears, click **More info** and then **Run anyway**. It is the standard Windows warning for programs downloaded from the internet: the executable has no paid digital signature.
 
@@ -47,33 +46,42 @@ Pick the section for your system. Complete its whole installation and then the [
 > 📷 **Image:** save the screenshot at `docs/images/windows/en-US/04-smartscreen.png`
 > <!-- ![SmartScreen warning](images/windows/en-US/04-smartscreen.png) -->
 
-### 3. First run: the program creates the `.env`
+### 3. First run: the `.env` and the login
 
 1. Double-click `skoob-library-exporter.exe`.
-2. On the first run it **exports nothing**: it creates the `.env` configuration file next to the executable and shows:
+2. On the first run it **exports nothing yet**: it creates the `.env` configuration file and the `out\` folder next to the executable.
+3. The first screen asks for the language: **Português (Brasil)**, which is the default (just press Enter), or **English**. The answer is saved in `LANGUAGE` in `.env`.
+4. Then it asks how you want to sign in to Skoob:
 
 ```
-A new .env was created next to the executable.
-Set EMAIL and PASSWORD (or TOKEN_CLIENT) in it and run again.
-Press Enter to close...
+========================================
+       HOW DO YOU WANT TO SIGN IN?
+========================================
+
+ [1] Skoob e-mail and password
+ [2] Another method (advanced)
+
+========================================
+Choose an option:
 ```
 
-3. Press **Enter** to close.
+- **[1] E-mail and password** — the program asks for the e-mail and the password right there. The password goes only to Skoob, over HTTPS: the only thing written to `.env` is the token, and the menu opens next.
+- **[2] Another method (advanced)** — the program opens the Skoob login page in your browser, shows the guide address and the instructions to copy the `tokenClient`, and waits for the value: **on Windows you only have to copy the whole `Cookie` header** (the one with the `tokenClient` inside) and the program picks it up by itself, writes it to `TOKEN_CLIENT` in `.env` and goes on to the menu. It also accepts the token pasted in the prompt, and the bare token works in both cases. If you prefer, press Enter to skip: it closes, and you paste the value into `.env` (the [Fill in the `.env`](#fill-in-the-env) section has the screenshots) and open the program again.
 
-The `.env` sits in the same folder as the `.exe`:
+The `.env` sits in the same folder as the `.exe`. In this example:
 
 ```
-<folder of the .exe>\.env
+Desktop\skoob\.env
 ```
 
 > 📷 **Image:** save the screenshot at `docs/images/windows/en-US/05-primeira-execucao.png`
 > <!-- ![First run creating the .env](images/windows/en-US/05-primeira-execucao.png) -->
 
-Now follow the [Fill in the `.env`](#fill-in-the-env) section and come back to step 4.
+If you chose the advanced tokenClient method, follow the [Fill in the `.env`](#fill-in-the-env) section and come back to step 4. It is for anyone who signs in to the account with Google, Facebook, Apple, etc., or who does not feel comfortable typing the password outside the official Skoob website.
 
 ### 4. Run the program
 
-Once the `.env` is filled in, double-click `skoob-library-exporter.exe` again. It validates the configuration, logs in and shows the menu:
+With the token in `.env`, double-click `skoob-library-exporter.exe`. It validates the configuration, logs in and shows the menu:
 
 ```
 ========================================
@@ -195,6 +203,8 @@ Or, without activating it, calling its Python directly:
 ./skoob_export/bin/python skoob_exporter.py
 ```
 
+On the first run, the screen asks for the language and then how you want to sign in to Skoob, just like Windows step 3: **[1]** e-mail and password typed in the terminal, or **[2]** another method (advanced), with the `tokenClient` copied from the browser. For the tokenClient, the program opens the login page in your browser and asks for the token: paste it there and it writes it to `TOKEN_CLIENT` in `.env`; if you press Enter to skip, it closes and you paste the value into `.env` and run the command again. Reading the clipboard by itself exists on Windows only, so on Linux the token is always pasted in the terminal.
+
 The program validates the configuration, logs in and shows the menu:
 
 The menu that appears is the same as Windows step 4, with the [same options](usage.en-US.md).
@@ -254,6 +264,8 @@ TOKEN_CLIENT=eyJhbGciOi...
 
 > 📷 **Image:** save the screenshot at `docs/images/windows/en-US/07-devtools-token.png`
 > <!-- ![Token in DevTools](images/windows/en-US/07-devtools-token.png) -->
+
+**Windows shortcut:** if you use option **[2]** in the program, there is no need to separate the value or open the `.env`: copy the whole `Cookie` header in DevTools and the program picks the `tokenClient` out of it by itself, writes it to the file and logs in right away.
 
 **Do not fill in** `USERID` or `SKOOB_USERNAME`: the program reads those values from your account on every run and fixes the file by itself.
 
