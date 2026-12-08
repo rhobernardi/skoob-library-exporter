@@ -70,7 +70,7 @@ Para abrir a pasta rapidamente: no Windows, **Win + R** e cole o caminho da past
 
 Rodar o programa de novo **não baixa tudo outra vez**. O JSON é atualizado: os livros que já estão completos são mantidos sem nenhuma requisição, e só os novos e os incompletos são buscados. O CSV é sempre gerado a partir do JSON.
 
-- O JSON é gravado no disco a cada 10 livros (`SKOOB_CHECKPOINT_EVERY`) e também quando a execução é interrompida por erro de rede, Ctrl+C ou qualquer falha: o que já foi buscado não se perde, e a próxima execução continua de onde parou.
+- O JSON é gravado no disco a cada 10 livros (`SKOOB_CHECKPOINT_EVERY`) e também quando a execução é interrompida por erro de rede, Ctrl+C ou qualquer falha: o que já foi buscado não se perde, e a próxima execução continua de onde parou. Essas gravações não escrevem nada na tela, para não quebrar a barra de progresso; se uma delas falhar, aparece um aviso.
 - A gravação é atômica (um arquivo temporário é trocado no final), então uma interrupção no meio da escrita não corrompe o arquivo.
 - Para forçar um download do zero, apague `out/skoob-data-*.json` e exporte de novo.
 

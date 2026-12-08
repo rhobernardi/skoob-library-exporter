@@ -70,7 +70,7 @@ To open the folder quickly: on Windows, **Win + R** and paste the executable fol
 
 Running the program again **does not download everything twice**. The JSON is updated: books that are already complete are kept without any request, and only new and incomplete ones are fetched. The CSV is always built from the JSON.
 
-- The JSON is written to disk every 10 books (`SKOOB_CHECKPOINT_EVERY`) and also when the run is interrupted by a network error, Ctrl+C or any failure: whatever was already fetched is kept, and the next run continues from there.
+- The JSON is written to disk every 10 books (`SKOOB_CHECKPOINT_EVERY`) and also when the run is interrupted by a network error, Ctrl+C or any failure: whatever was already fetched is kept, and the next run continues from there. These writes print nothing, so the progress bar is not broken; a failed write shows a warning.
 - The write is atomic (a temporary file is swapped in at the end), so an interruption in the middle of a write does not corrupt the file.
 - To force a fresh download, delete `out/skoob-data-*.json` and export again.
 

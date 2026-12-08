@@ -87,10 +87,11 @@ def login_required(reason):
 # Creates the folder of an output file before a write and does not touch the files
 # already there. The page never passes by check_config_status(), so a checkpoint
 # can reach a folder that does not exist yet
-def ensure_folder(folder):
+def ensure_folder(folder, quiet=False):
     if not folder or os.path.isdir(folder):
         return
-    logging.warning(t("log.creating_out_folder", folder=folder))
+    if not quiet:
+        logging.warning(t("log.creating_out_folder", folder=folder))
     os.makedirs(folder, exist_ok=True)
 
 
@@ -208,16 +209,21 @@ def load_json_file(filename) -> json:
 # Writes through a temporary file and renames it at the end, so a crash in the
 # middle of the dump never leaves a truncated JSON behind: a broken file stops
 # every later run, because load_json_file() exits when it cannot parse one
-def save_json_file(filename, data):
+# quiet=True saves without writing a line, so a checkpoint in the middle of the
+# export does not break the progress bar. A failure still raises, and the caller
+# warns about it: only success is silent
+def save_json_file(filename, data, quiet=False):
     temp_file = f"{filename}.tmp"
-    ensure_folder(os.path.dirname(filename))
+    ensure_folder(os.path.dirname(filename), quiet=quiet)
     try:
         with open(temp_file, "w", encoding="utf-8") as f:
-            logging.info(t("log.saving_file", file=f"{configs.GREEN}{filename}{configs.RESET}"))
+            if not quiet:
+                logging.info(t("log.saving_file", file=f"{configs.GREEN}{filename}{configs.RESET}"))
             json.dump(data, f, indent=4, ensure_ascii=False)
             f.flush()
             os.fsync(f.fileno())
-            logging.info(t("log.file_saved"))
+            if not quiet:
+                logging.info(t("log.file_saved"))
         os.replace(temp_file, filename)
     except BaseException:
         if os.path.exists(temp_file):
@@ -1079,9 +1085,9 @@ def database_dict(profile, books):
 # Writes what is already in memory, so a crash or Ctrl+C does not lose the run
 # Every shelf record goes to the file: the ones not fetched yet stay incomplete
 # and are fetched again on the next run instead of disappearing
-def save_checkpoint(profile, books) -> bool:
+def save_checkpoint(profile, books, quiet=False) -> bool:
     try:
-        save_json_file(SKOOB_JSON_DATA_FILE, data=database_dict(profile, books))
+        save_json_file(SKOOB_JSON_DATA_FILE, data=database_dict(profile, books), quiet=quiet)
     except Exception as err:
         logging.warning(t("log.checkpoint_error", err=err))
         return False
@@ -1164,12 +1170,12 @@ def build_skoob_json(progress=None) -> json:
             # A large shelf is written every few books, so an interrupted run keeps
             # everything fetched so far instead of losing the whole export
             if SKOOB_CHECKPOINT_EVERY > 0 and fetched % SKOOB_CHECKPOINT_EVERY == 0:
-                save_checkpoint(profile, deduplicate_books(entries))
+                save_checkpoint(profile, deduplicate_books(entries), quiet=True)
     except BaseException:
         # A network failure, a bug or Ctrl+C: save what was fetched, then let the
         # original exception reach the caller untouched
         logging.warning(t("log.progress_saved_on_error"))
-        save_checkpoint(profile, deduplicate_books(entries))
+        save_checkpoint(profile, deduplicate_books(entries), quiet=True)
         raise
 
     books = deduplicate_books(entries)

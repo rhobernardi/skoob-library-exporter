@@ -1,6 +1,8 @@
 /* Front of skoob-exporter: one page that talks to the local API in server/app.py.
    No framework and no build step, so the packaged executable only ships these files. */
 const TEXTS = window.WEB_TEXTS;
+// How often the page looks at out/ again, in milliseconds
+const FILES_REFRESH_MS = 10000;
 
 const state = {
   lang: "pt",
@@ -8,7 +10,8 @@ const state = {
   session: null,
   job: null,
   jobTimer: null,
-  clipboardTimer: null
+  clipboardTimer: null,
+  filesTimer: null
 };
 
 // Returns the text of one key in the current language, filling {placeholders}
@@ -196,6 +199,22 @@ async function refreshSession() {
   renderSession();
 }
 
+// Looks at out/ every 10 seconds: the checkpoint of a long export grows the JSON,
+// so the size and the download link follow the folder without a page reload
+function watchFiles() {
+  clearInterval(state.filesTimer);
+  state.filesTimer = setInterval(async () => {
+    const session = await api("/api/session");
+    // The program was closed: stop asking a server that is not there anymore
+    if (session.error === "network") {
+      clearInterval(state.filesTimer);
+      return;
+    }
+    state.session = session;
+    renderSession();
+  }, FILES_REFRESH_MS);
+}
+
 // Asks the server for the running job until it finishes
 function pollJob() {
   clearTimeout(state.jobTimer);
@@ -331,6 +350,7 @@ async function boot() {
   el("watch-clipboard").hidden = state.info.platform !== "windows";
   applyStatic();
   await refreshSession();
+  watchFiles();
 
   document.querySelectorAll(".lang").forEach((button) => {
     button.addEventListener("click", () => chooseLanguage(button.dataset.lang));
