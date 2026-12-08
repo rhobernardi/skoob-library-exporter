@@ -37,9 +37,14 @@ EXPORT_MODES = ("check", "json", "csv", "both")
 
 # --- FRONT FILES ---
 # Finds web/ next to the engine, or inside the folder PyInstaller unpacks
+# A build made before the destination was fixed unpacked the files loose in that folder,
+# so the folder itself is the second choice
 def web_folder() -> str:
     base = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    return os.path.join(base, "web")
+    unpacked = os.path.join(base, "web")
+    if os.path.isdir(unpacked):
+        return unpacked
+    return base
 
 
 # Describes one output file for the page, without reading its content

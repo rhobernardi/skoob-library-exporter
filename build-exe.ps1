@@ -54,10 +54,12 @@ if ($LASTEXITCODE -ne 0) {
 
 Write-Step "Building dist\skoob-library-exporter.exe with PyInstaller"
 New-Item -ItemType Directory -Path $DistDir -Force | Out-Null
+# The destination of --add-data is a folder name: PyInstaller copies the CONTENT of the source
+# folder into it, so web/ has to be kept as a web/ subfolder or the front is not found
 $Separator = [System.IO.Path]::PathSeparator
 & $VenvPython -m PyInstaller --noconfirm --clean --onefile --console --name "skoob-library-exporter" `
     --add-data "$Root\env-template$Separator." `
-    --add-data "$Root\web$Separator." `
+    --add-data "$Root\web${Separator}web" `
     --exclude-module playwright --exclude-module greenlet --exclude-module pyee `
     --distpath $DistDir --workpath $WorkDir --specpath $BuildDir `
     (Join-Path $Root "skoob_exporter.py")

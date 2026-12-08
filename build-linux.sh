@@ -52,9 +52,11 @@ fi
 step "Building dist/$NAME with PyInstaller"
 mkdir -p "$DIST_DIR"
 # On POSIX the --add-data separator is ':', not the ';' that PyInstaller wants on Windows
+# The destination is a folder name: PyInstaller copies the CONTENT of the source folder into
+# it, so web/ has to be kept as a web/ subfolder or the front is not found
 "$VENV_PYTHON" -m PyInstaller --noconfirm --clean --onefile --console --name "$NAME" \
     --add-data "$ROOT/env-template:." \
-    --add-data "$ROOT/web:." \
+    --add-data "$ROOT/web:web" \
     --exclude-module playwright --exclude-module greenlet --exclude-module pyee \
     --distpath "$DIST_DIR" --workpath "$WORK_DIR" --specpath "$BUILD_DIR" \
     "$ROOT/skoob_exporter.py" \
