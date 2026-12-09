@@ -1,7 +1,7 @@
-# Optional. With EMAIL here, the program asks for the password in the terminal
-# when there is no valid token, and never writes what you type.
-# A password written in this line is deleted from this file after the login.
-EMAIL=your_email@email.com
+# Optional. The local page asks for the e-mail and saves it here on the first login;
+# the terminal login asks for it too and uses this line as the suggested value.
+# A password written in the line below is deleted from this file after the login.
+EMAIL=
 PASSWORD=
 
 # OR add tokenClient here

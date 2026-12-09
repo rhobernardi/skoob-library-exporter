@@ -194,7 +194,7 @@ Open the `.env` in your system's text editor: on Windows, right-click → **Open
 Its initial content is:
 
 ```
-EMAIL=your_email@email.com
+EMAIL=
 PASSWORD=
 
 TOKEN_CLIENT=
@@ -204,7 +204,7 @@ SKOOB_USERNAME=
 SKOOB_RETRY_INCOMPLETE_DAYS=7
 ```
 
-Fill in **only** the e-mail and **one** of the two authentication ways.
+The e-mail can stay empty: the page asks for it and saves it on the first login. In the terminal, fill in **only** the e-mail and **one** of the two authentication ways.
 
 ### Option 1 (simplest and fastest): e-mail + password
 

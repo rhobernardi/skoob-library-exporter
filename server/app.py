@@ -32,6 +32,8 @@ CLIPBOARD_POLL_SECONDS = 0.5
 CLIPBOARD_WAIT_SECONDS = 120
 MAX_REQUEST_BYTES = 1024 * 1024
 DEFAULT_LANGUAGE = "pt"
+# The address of env-template is a sample of the format, not a login of the user
+EMAIL_PLACEHOLDER = "your_email@email.com"
 EXPORT_MODES = ("check", "json", "csv", "both")
 
 
@@ -82,8 +84,13 @@ class App:
             "language": self.language,
             "platform": "windows" if os.name == "nt" else "other",
             "has_token": self.has_token(),
-            "email": self.engine.EMAIL or "",
+            "email": self.saved_email(),
         }
+
+    # E-mail of the env file, unless it is still the sample of env-template
+    def saved_email(self) -> str:
+        email = (self.engine.EMAIL or "").strip()
+        return "" if email.lower() == EMAIL_PLACEHOLDER else email
 
     # Tells if the env file holds a token whose expiration is in the future
     def has_token(self) -> bool:
@@ -124,7 +131,7 @@ class App:
         return {
             "logged_in": logged_in,
             "profile_ok": bool(self.profile),
-            "email": self.engine.EMAIL or "",
+            "email": self.saved_email(),
             "username": self.engine.SKOOB_USERNAME or "",
             "userid": self.engine.USERID or "",
             "expires": expiration.isoformat() if expiration else None,
