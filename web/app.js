@@ -87,6 +87,7 @@ function applyStatic() {
   el("token-submit").textContent = t("login.useToken");
   el("action-check").textContent = t("action.check");
   el("action-both").textContent = t("action.both");
+  el("repo-label").textContent = t("footer.repo");
   el("files-title").textContent = t("files.title");
   el("quit").textContent = t("footer.quit");
   el("footer-note").textContent = t("footer.note");

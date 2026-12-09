@@ -39,9 +39,37 @@ body {
   letter-spacing: -.01em;
 }
 
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .langs {
   display: flex;
   gap: 6px;
+}
+
+.repo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font-size: .82rem;
+  text-decoration: none;
+}
+
+.repo:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.repo-icon {
+  flex: none;
 }
 
 main {
