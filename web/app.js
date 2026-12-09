@@ -71,10 +71,18 @@ function applyStatic() {
   el("password-submit").textContent = t("login.enter");
   el("tab-password").textContent = t("login.tabPassword");
   el("tab-token").textContent = t("login.tabToken");
-  el("advanced-help").textContent = t("login.advancedHelp");
+  el("advanced-help").textContent = t("login.advancedTitle");
+  // The guide sentence carries one link, opened in a new window beside the local page
+  const guide = el("advanced-guide");
+  const guideLink = document.createElement("a");
+  guideLink.href = t("login.guideUrl");
+  guideLink.target = "_blank";
+  guideLink.rel = "noopener";
+  guideLink.textContent = t("login.guideLink");
+  guide.textContent = "";
+  guide.append(t("login.advancedBefore"), guideLink, t("login.advancedAfter"));
   el("advanced-note").textContent = t("login.noAuto");
   el("open-skoob").textContent = t("login.openSkoob");
-  el("watch-clipboard").textContent = t("login.watch");
   el("paste-token").textContent = t("login.paste");
   el("token-label").textContent = t("login.tokenLabel");
   el("token-submit").textContent = t("login.useToken");
@@ -288,6 +296,14 @@ async function watchClipboard() {
   pollClipboard();
 }
 
+// Opens the Skoob login page and, on Windows, starts the clipboard watch in the same click
+function openSkoob() {
+  window.open("https://www.skoob.com.br/pt/login", "_blank", "noopener");
+  if (state.info && state.info.platform === "windows") {
+    watchClipboard();
+  }
+}
+
 // Copies the clipboard text into the box, so it can be sent as a token
 async function pasteToken() {
   try {
@@ -365,7 +381,6 @@ async function boot() {
   if (state.info.email) {
     el("email").value = state.info.email;
   }
-  el("watch-clipboard").hidden = state.info.platform !== "windows";
   applyStatic();
   await refreshSession();
   watchFiles();
@@ -379,8 +394,7 @@ async function boot() {
   el("password-form").addEventListener("submit", submitPassword);
   el("token-submit").addEventListener("click", submitToken);
   el("paste-token").addEventListener("click", pasteToken);
-  el("watch-clipboard").addEventListener("click", watchClipboard);
-  el("open-skoob").addEventListener("click", () => window.open("https://www.skoob.com.br/pt/login", "_blank", "noopener"));
+  el("open-skoob").addEventListener("click", openSkoob);
   el("quit").addEventListener("click", quit);
   bindActions();
 }
