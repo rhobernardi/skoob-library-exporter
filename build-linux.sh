@@ -57,7 +57,6 @@ mkdir -p "$DIST_DIR"
 "$VENV_PYTHON" -m PyInstaller --noconfirm --clean --onefile --console --name "$NAME" \
     --add-data "$ROOT/env-template:." \
     --add-data "$ROOT/web:web" \
-    --exclude-module playwright --exclude-module greenlet --exclude-module pyee \
     --distpath "$DIST_DIR" --workpath "$WORK_DIR" --specpath "$BUILD_DIR" \
     "$ROOT/skoob_exporter.py" \
     || fail "PyInstaller failed, check the output above."

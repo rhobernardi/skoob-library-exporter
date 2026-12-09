@@ -7,7 +7,6 @@ import jwt
 import webbrowser
 import json
 import time
-import atexit
 import random
 import logging
 import configs
@@ -60,14 +59,8 @@ OUT_FOLDER = "out"
 SKOOB_JSON_DATA_FILE = f"{OUT_FOLDER}/skoob-data-{USERID}.json"
 GOODREADS_CSV_FILE = f"{OUT_FOLDER}/goodreads-library-{USERID}.csv"
 
-SKOOB_HOME_URL = "https://www.skoob.com.br/pt/"
 SKOOB_LOGIN_URL = "https://www.skoob.com.br/pt/login"
-SKOOB_BOOK_URL = "https://www.skoob.com.br/pt/book/{bookid}"
 SKOOB_API_URL = "https://prd-api.skoob.com.br"
-SKOOB_BROWSER_PROFILE = ".skoob-browser"
-SKOOB_BROWSER_HEADLESS = os.getenv("SKOOB_HEADLESS", "true").lower() != "false"
-SKOOB_BROWSER_FALLBACK = os.getenv("SKOOB_BROWSER_FALLBACK", "false").lower() == "true"
-SKOOB_CHALLENGE_TIMEOUT = 300000
 SKOOB_REQUEST_DELAY = float(os.getenv("SKOOB_REQUEST_DELAY", "2"))
 SKOOB_RETRY_INCOMPLETE_DAYS = int(os.getenv("SKOOB_RETRY_INCOMPLETE_DAYS", "7"))
 SKOOB_CHECKPOINT_EVERY = int(os.getenv("SKOOB_CHECKPOINT_EVERY", "10"))
@@ -235,124 +228,6 @@ def save_json_file(filename, data, quiet=False):
             os.remove(temp_file)
         raise
     return
-
-
-# --- BROWSER ---
-# Cloudflare blocks plain requests on the book pages, so one Chromium instance is kept alive
-# to solve the challenge once and then read the pages through its cookies
-class SkoobBrowser:
-    def __init__(self):
-        self._playwright = None
-        self._context = None
-        self._page = None
-
-    # Starts Chromium and solves the Cloudflare challenge on the home page
-    def start(self, headless=None):
-        if self._page is not None:
-            return self
-        try:
-            from playwright.sync_api import sync_playwright
-        except ImportError:
-            logging.critical(t(
-                "log.playwright_missing",
-                pip=f"{configs.RED}pip install -r requirements.txt{configs.RESET}",
-                browser=f"{configs.RED}python -m playwright install chromium{configs.RESET}"
-            ))
-            exit(1)
-        logging.info(t("log.browser_starting"))
-        self._playwright = sync_playwright().start()
-        self._context = self._playwright.chromium.launch_persistent_context(
-            user_data_dir=SKOOB_BROWSER_PROFILE,
-            headless=SKOOB_BROWSER_HEADLESS if headless is None else headless,
-            locale="pt-BR",
-            timezone_id="America/Sao_Paulo",
-            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-            args=["--disable-blink-features=AutomationControlled"]
-        )
-        self._page = self._context.pages[0] if self._context.pages else self._context.new_page()
-        self._page.goto(SKOOB_HOME_URL, wait_until="domcontentloaded", timeout=60000)
-        if not self._wait_cloudflare():
-            logging.critical(t("log.cloudflare_stuck", headless=f"{configs.RED}SKOOB_HEADLESS=false{configs.RESET}"))
-            exit(1)
-        logging.info(t("log.browser_ready"))
-        return self
-
-    # Tells if the loaded page is the real Skoob app, not a Cloudflare challenge
-    def _is_skoob_page(self):
-        try:
-            return self._page.evaluate(
-                """() => {
-                    const onSkoob = location.hostname.endsWith("skoob.com.br");
-                    const notChallenge = !/just a moment|um momento|attention required|verificando/i.test(document.title);
-                    const hasApp = document.querySelectorAll('script[src*="_next/"]').length > 0;
-                    return onSkoob && notChallenge && hasApp;
-                }"""
-            )
-        except Exception:
-            return False
-
-    # Waits until the human solves the Cloudflare challenge in the visible window
-    def _wait_cloudflare(self, timeout=SKOOB_CHALLENGE_TIMEOUT):
-        waited = 0
-        if not self._is_skoob_page():
-            logging.info(t("log.cloudflare_found", timeout=timeout // 1000))
-            if SKOOB_BROWSER_HEADLESS:
-                logging.warning(t("log.headless_warning", headless=f"{configs.RED}SKOOB_HEADLESS=false{configs.RESET}"))
-        while not self._is_skoob_page() and waited < timeout:
-            self._page.wait_for_timeout(1000)
-            waited += 1000
-        if not self._is_skoob_page():
-            logging.warning(t("log.page_not_loaded", timeout=timeout // 1000))
-            return False
-        if waited:
-            logging.info(t("log.page_loaded", timeout=waited / 1000))
-        return True
-
-    # Reads the Next.js RSC payload from inside the page: the same request made
-    # outside the browser is blocked by Cloudflare, even with a cleared session
-    def _get_rsc_payload(self, url) -> str:
-        try:
-            payload = self._page.evaluate(
-                """async (url) => {
-                    const response = await fetch(url, { headers: { RSC: "1" } });
-                    const contentType = response.headers.get("content-type") || "";
-                    if (!response.ok || !contentType.includes("text/x-component")) return "";
-                    return await response.text();
-                }""",
-                f"{url}?_rsc=1"
-            )
-        except Exception as err:
-            logging.debug(t("log.rsc_error", err=err))
-            return ""
-        return payload or ""
-
-    # Returns the book page, preferring the smaller Next.js RSC payload
-    def get_book_page(self, bookid) -> str:
-        if self._page is None:
-            self.start()
-        url = SKOOB_BOOK_URL.format(bookid=bookid)
-        payload = self._get_rsc_payload(url)
-        if payload:
-            return payload
-        logging.debug(t("log.rsc_fallback", book=bookid))
-        self._page.goto(url, wait_until="domcontentloaded", timeout=60000)
-        self._wait_cloudflare()
-        return self._page.content()
-
-    # Closes the browser if it was started
-    def close(self):
-        if self._context is not None:
-            logging.debug(t("log.browser_closing"))
-            self._context.close()
-            self._context = None
-            self._page = None
-        if self._playwright is not None:
-            self._playwright.stop()
-            self._playwright = None
-
-
-BROWSER = SkoobBrowser()
-atexit.register(BROWSER.close)
 
 
 # Rewrites one variable in the .env file, keeping every other line untouched
@@ -844,13 +719,10 @@ def get_isbn_from_api(bookid) -> dict:
     return {"isbn10": isbn10, "isbn13": isbn13}
 
 
-# Gets the book ISBN-10 and ISBN-13, from the API or from the book page
+# Gets the book ISBN-10 and ISBN-13 from the book API
 # Returns None when the source could not be read, so the caller does not erase
 # an ISBN it already has with the empty strings of a failed request
 def get_isbn(bookid, title="") -> dict:
-    REGEX_ISBN10 = r'"isbn10":"([\dXx]+)"'
-    REGEX_ISBN13 = r'"isbn13":"([\dXx]+)"'
-    REGEX_ISBN = r"ISBN-\d+:\s*([\w]+)"
     logging.debug(t("log.searching_isbn"))
     isbn_data = get_isbn_from_api(bookid=bookid)
     if isbn_data is None:
@@ -858,35 +730,9 @@ def get_isbn(bookid, title="") -> dict:
         return None
     if isbn_data:
         return isbn_data
-    # Some editions have no ISBN registered on Skoob, so the book page is only
-    # read when the browser fallback is enabled: the page is behind Cloudflare
-    if not SKOOB_BROWSER_FALLBACK:
-        logging.warning(t(
-            "log.no_isbn",
-            title=title or bookid,
-            book=bookid,
-            fallback=f"{configs.RED}SKOOB_BROWSER_FALLBACK=true{configs.RESET}"
-        ))
-        return {"isbn10": "", "isbn13": ""}
-    logging.debug(t("log.isbn_from_page", book=bookid))
-    page = BROWSER.get_book_page(bookid=bookid)
-    isbn10_match = re.search(REGEX_ISBN10, page)
-    isbn13_match = re.search(REGEX_ISBN13, page)
-    if isbn10_match or isbn13_match:
-        isbn10 = isbn10_match.group(1) if isbn10_match else ""
-        isbn13 = isbn13_match.group(1) if isbn13_match else ""
-        logging.debug(t("log.isbn_found", isbn10=isbn10, isbn13=isbn13))
-        return {"isbn10": isbn10, "isbn13": isbn13}
-    search = re.search(REGEX_ISBN, page)
-    if not search:
-        logging.warning(t("log.isbn_not_found", book=bookid))
-        return {"isbn10": "", "isbn13": ""}
-    isbn = search.group(1)
-    logging.debug(t("log.isbn_found_single", digits=len(isbn), isbn=isbn))
-    return {
-        "isbn10": isbn if len(isbn) == 10 else "",
-        "isbn13": isbn if len(isbn) == 13 else ""
-    }
+    # Some editions have no ISBN registered on Skoob, so the record stays empty
+    logging.warning(t("log.no_isbn", title=title or bookid, book=bookid))
+    return {"isbn10": "", "isbn13": ""}
 
 
 # Gets individual book infos

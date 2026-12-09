@@ -122,9 +122,6 @@ Write-Step "Installing the dependencies from requirements.txt"
 if ($LASTEXITCODE -ne 0) { Fail "pip install failed, check the output above." }
 
 Write-Host ""
-Write-Host "Optional: only for SKOOB_BROWSER_FALLBACK=true, download the browser with:"
-Write-Host "    `"$VenvPython`" -m playwright install chromium"
-
 Write-Step "Fill EMAIL and PASSWORD (or TOKEN_CLIENT) in $EnvFile"
 Start-Process notepad.exe $EnvFile
 Read-Host "Press Enter when .env is ready to start the exporter"

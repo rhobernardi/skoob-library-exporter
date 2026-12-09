@@ -91,9 +91,6 @@ step "Installing the dependencies from requirements.txt"
 "$VENV_PYTHON" -m pip install --upgrade pip --quiet
 "$VENV_PYTHON" -m pip install -r "$PROJECT_PATH/requirements.txt"
 
-printf '\nOptional: only for SKOOB_BROWSER_FALLBACK=true, download the browser with:\n'
-printf '    "%s" -m playwright install chromium\n' "$VENV_PYTHON"
-
 step "Fill EMAIL and PASSWORD (or TOKEN_CLIENT) in $PROJECT_PATH/.env"
 read -r -p "Press Enter when .env is ready to start the exporter... " _ || true
 
