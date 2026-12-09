@@ -81,7 +81,6 @@ function applyStatic() {
   guideLink.textContent = t("login.guideLink");
   guide.textContent = "";
   guide.append(t("login.advancedBefore"), guideLink, t("login.advancedAfter"));
-  el("advanced-note").textContent = t("login.noAuto");
   el("open-skoob").textContent = t("login.openSkoob");
   el("paste-token").textContent = t("login.paste");
   el("token-label").textContent = t("login.tokenLabel");
