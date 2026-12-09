@@ -11,7 +11,8 @@ const state = {
   job: null,
   jobTimer: null,
   clipboardTimer: null,
-  filesTimer: null
+  filesTimer: null,
+  logged: null
 };
 
 // Returns the text of one key in the current language, filling {placeholders}
@@ -119,6 +120,12 @@ function renderSession() {
     return;
   }
   const logged = Boolean(session.logged_in);
+  // A login finished by the clipboard watch or by the password tab clears the error
+  // that an earlier attempt left above the cards
+  if (logged && state.logged === false) {
+    setBanner("");
+  }
+  state.logged = logged;
   el("login").hidden = logged;
   el("app").hidden = !logged;
   el("logout").hidden = !logged;
