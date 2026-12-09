@@ -24,7 +24,7 @@ O programa sobe um site local e abre uma aba nova no seu navegador padrão. Na p
 - **Verificar dados exportados**
 - **Exportar e gerar CSV**
 
-Clique no botão da ação que você quer e acompanhe a barra de progresso. Para fechar tudo, use **Sair**, no rodapé da página. A janela do console precisa continuar aberta, porque é ela que serve o site. Quem preferir o menu antigo do console roda `python3 skoob_exporter.py --terminal`.
+Clique no botão da ação que você quer e acompanhe a barra de progresso. Para fechar tudo, use **Fechar**, no rodapé da página. Com o login feito, o rodapé mostra também **Sair da conta**, que apaga o token salvo e volta para a tela de login. A janela do console precisa continuar aberta, porque é ela que serve o site. Quem preferir o menu antigo do console roda `python3 skoob_exporter.py --terminal`.
 
 ## O que cada opção faz
 
@@ -32,7 +32,7 @@ Clique no botão da ação que você quer e acompanhe a barra de progresso. Para
 - **Exportar biblioteca Skoob (JSON)** (opção `2`) — exporta a sua estante para o JSON.
 - **Gerar CSV do Goodreads** (opção `3`) — gera o CSV a partir do JSON já exportado.
 - **Exportar e gerar o CSV** (opção `4`) — faz as duas coisas de uma vez. **É a ação recomendada na primeira execução.**
-- **Sair** (opção `0` no terminal) — fecha o site e o programa, e tenta fechar a aba do navegador.
+- **Fechar** (opção `0` no terminal) — fecha o site e o programa, e tenta fechar a aba do navegador.
 
 ## Primeira exportação, passo a passo
 

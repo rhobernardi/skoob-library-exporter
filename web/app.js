@@ -89,6 +89,7 @@ function applyStatic() {
   el("action-both").textContent = t("action.both");
   el("repo-label").textContent = t("footer.repo");
   el("files-title").textContent = t("files.title");
+  el("logout").textContent = t("footer.logout");
   el("quit").textContent = t("footer.quit");
   el("footer-note").textContent = t("footer.note");
   renderSession();
@@ -120,6 +121,7 @@ function renderSession() {
   const logged = Boolean(session.logged_in);
   el("login").hidden = logged;
   el("app").hidden = !logged;
+  el("logout").hidden = !logged;
   if (!logged) {
     return;
   }
@@ -357,6 +359,18 @@ async function chooseLanguage(language) {
   applyStatic();
 }
 
+// Leaves the session: the server forgets the token and the page shows the login card again
+async function logout() {
+  setBanner("");
+  const response = await api("/api/logout", {});
+  if (!response.ok) {
+    setBanner(errorText(response.error));
+    return;
+  }
+  state.session = response.session;
+  renderSession();
+}
+
 // Stops the local server; the page stops answering right after this
 async function quit() {
   el("footer-note").textContent = t("footer.closed");
@@ -395,6 +409,7 @@ async function boot() {
   el("token-submit").addEventListener("click", submitToken);
   el("paste-token").addEventListener("click", pasteToken);
   el("open-skoob").addEventListener("click", openSkoob);
+  el("logout").addEventListener("click", logout);
   el("quit").addEventListener("click", quit);
   bindActions();
 }

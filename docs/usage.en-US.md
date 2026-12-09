@@ -24,7 +24,7 @@ The program starts a local site and opens a new tab in your default browser. The
 - **Check exported data**
 - **Export and generate CSV**
 
-Click the button of the action you want and follow the progress bar. To close everything, use **Quit**, in the footer of the page. The console window has to stay open, because it is the server of the site. Whoever prefers the old console menu runs `python3 skoob_exporter.py --terminal`.
+Click the button of the action you want and follow the progress bar. To close everything, use **Close**, in the footer of the page. After the login the footer also shows **Sign out**, which deletes the saved token and goes back to the login screen. The console window has to stay open, because it is the server of the site. Whoever prefers the old console menu runs `python3 skoob_exporter.py --terminal`.
 
 ## What each option does
 
@@ -32,7 +32,7 @@ Click the button of the action you want and follow the progress bar. To close ev
 - **Export Skoob library (JSON)** (option `2`) — exports your shelf to the JSON.
 - **Generate Goodreads CSV** (option `3`) — builds the CSV from the JSON already exported.
 - **Export and generate CSV** (option `4`) — does both at once. **This is the recommended action on the first run.**
-- **Quit** (option `0` in the terminal) — closes the site and the program, and tries to close the browser tab.
+- **Close** (option `0` in the terminal) — closes the site and the program, and tries to close the browser tab.
 
 ## First export, step by step
 

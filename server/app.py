@@ -169,6 +169,18 @@ class App:
             return {"ok": False, "error": "invalid_token"}
         return self.accept_token(token)
 
+    # Forgets the session: the token leaves the memory and the env file, so the page
+    # goes back to the login card and the next run asks for the login again
+    def logout(self) -> dict:
+        with self.lock:
+            if self.job.get("state") == "running":
+                return {"ok": False, "error": "busy"}
+            self.engine.TOKEN_CLIENT = None
+            self.engine.save_env_value("TOKEN_CLIENT", "")
+            self.profile = {}
+            self.job = self.empty_job()
+        return {"ok": True, "session": self.session()}
+
     # Watches the Windows clipboard, like the terminal flow does, until a token shows up
     def start_clipboard(self) -> dict:
         if os.name != "nt":
@@ -345,6 +357,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(app.login_password(body.get("email"), body.get("password")))
             if path == "/api/login/token":
                 return self.send_json(app.login_token(body.get("value")))
+            if path == "/api/logout":
+                return self.send_json(app.logout())
             if path == "/api/clipboard/start":
                 return self.send_json(app.start_clipboard())
             if path == "/api/export":

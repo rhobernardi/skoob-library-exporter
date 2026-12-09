@@ -301,6 +301,11 @@ button.primary:hover {
   font-size: .88rem;
 }
 
+.footer-actions {
+  display: flex;
+  gap: 8px;
+}
+
 body.closed .bottom {
   opacity: .5;
 }

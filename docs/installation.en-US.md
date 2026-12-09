@@ -50,7 +50,7 @@ Pick the section for your system. Complete its whole installation and then the [
 
 1. Double-click `skoob-library-exporter.exe`.
 2. On the first run it **exports nothing yet**: it creates the `.env` configuration file and the `out\` folder next to the executable.
-3. The program starts a **local site** on your computer and opens a new tab in your **default browser**, at `http://127.0.0.1:...`. Everything happens on that page: language, login and exports. It accepts connections from this machine only and stops answering when you click **Quit** or close the console window — which has to stay open, because it is the server of the site.
+3. The program starts a **local site** on your computer and opens a new tab in your **default browser**, at `http://127.0.0.1:...`. Everything happens on that page: language, login and exports. It accepts connections from this machine only and stops answering when you click **Close** or close the console window — which has to stay open, because it is the server of the site.
 
 On the page the first choice is the language: **Português (Brasil)**, the default, or **English** (the button sits in the corner and the answer goes to `LANGUAGE` in `.env`). Then comes the login, with two paths:
 
